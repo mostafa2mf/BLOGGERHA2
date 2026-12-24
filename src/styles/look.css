@@ -930,7 +930,7 @@
 [data-theme='light'] .stage.flat {
   background-image: url('../assets/phone-light.jpg');
 }
-@media (min-aspect-ratio: 11/10) {
+@media (min-aspect-ratio: 11/20) {
   .stage.flat:not(.boxed) {
     background-image: var(--room);
   }
