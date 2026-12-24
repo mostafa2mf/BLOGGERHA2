@@ -1,43 +1,55 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/app.jsx';
 import { fa } from '../lib/text.js';
+import { live } from '../lib/server.js';
 import { latin } from './check.js';
 
 const WAIT = 60;
 const TRIES = 5;
 
 /** Six boxes over one real input, so paste, autofill and screen readers all work. The server decides whether a code is right. */
-export default function MailCode({ onDone, onChange }) {
+// sample rule: every code is right except 000000, which shows what a wrong one looks like
+const sample = async (code) => (code === '000000' ? 'کد درست نیست. دوباره نگاه کن.' : '');
+
+export default function MailCode({ onDone, onChange, check = sample, onAgain }) {
   const { t, say } = useApp();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [tries, setTries] = useState(TRIES);
   const [left, setLeft] = useState(WAIT);
+  const [busy, setBusy] = useState(false);
   const box = useRef(null);
   useEffect(() => {
     if (!left) return undefined;
     const timer = setTimeout(() => setLeft(left - 1), 1000);
     return () => clearTimeout(timer);
   }, [left]);
-  const send = (value) => {
-    if (!tries) return;
+  const send = async (value) => {
+    if (!tries || busy) return;
     if (value.length < 6) {
       setError('هر شش رقم را بنویس.');
       box.current?.focus();
       return;
     }
-    // sample rule: every code is right except 000000, which shows what a wrong one looks like
-    if (value !== '000000') {
+    setBusy(true);
+    const wrong = await check(value);
+    setBusy(false);
+    if (!wrong) {
       onDone();
       return;
     }
     setTries(tries - 1);
     setCode('');
-    setError(tries > 1 ? 'کد درست نیست. دوباره نگاه کن.' : 'چند بار اشتباه شد. یک کد تازه بگیر.');
-    box.current?.focus();
+    setError(tries > 1 ? wrong : 'چند بار اشتباه شد. یک کد تازه بگیر.');
+    requestAnimationFrame(() => box.current?.focus());
   };
-  const again = () => {
+  const again = async () => {
     setLeft(WAIT);
+    const problem = await onAgain?.();
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setTries(TRIES);
     setCode('');
     setError('');
@@ -79,8 +91,8 @@ export default function MailCode({ onDone, onChange }) {
       <p id="mail-code-note" className={error ? 'bad' : undefined} role={error ? 'alert' : undefined}>
         {t(error || 'کد تا ۱۰ دقیقه کار می‌کند. پوشه هرزنامه را هم ببین.')}
       </p>
-      {__DEMO__ && <p>{t('در نسخه نمایشی ایمیلی نمی‌آید. هر شش رقمی را بزن.')}</p>}
-      <button type="submit" className="cta" disabled={!tries}>
+      {!live && <p>{t('در نسخه نمایشی ایمیلی نمی‌آید. هر شش رقمی را بزن.')}</p>}
+      <button type="submit" className="cta" disabled={!tries || busy} aria-busy={busy}>
         {t('تأیید ایمیل')}
       </button>
       <div className="ways-2">

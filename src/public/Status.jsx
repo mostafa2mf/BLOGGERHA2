@@ -1,9 +1,15 @@
 import { Link, useApp, useSpace } from '../lib/app.jsx';
 import Frame from './Frame.jsx';
+import { live } from '../lib/server.js';
+import LiveStatus from './LiveStatus.jsx';
 import MailCode from './MailCode.jsx';
 import { EMPTY } from './Register.jsx';
 
 export default function Status() {
+  return live ? <LiveStatus /> : <SampleStatus />;
+}
+
+function SampleStatus() {
   const { t, spaces, setSpaces, go, setRole } = useApp();
   const [s, set] = useSpace('signup', { f: EMPTY, sent: false, mailed: false });
   const answer = (spaces.admin?.log || []).find((l) => l.id === 8)?.what;

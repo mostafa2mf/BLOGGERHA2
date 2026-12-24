@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Icon, Link, useApp, useBack, useWide } from '../lib/app.jsx';
+import { live, signIn } from '../lib/server.js';
 import Stage from '../stage/Stage.jsx';
 import Frame from './Frame.jsx';
 import Field, { Password } from './Field.jsx';
@@ -11,8 +12,10 @@ const TITLE = { blogger: 'ورود بلاگر', business: 'ورود کسب‌و�
 export default function Login({ role, then }) {
   const { t, go, setRole } = useApp();
   const wide = useWide(821);
-  const [email, setEmail] = useState('sample@example.com');
-  const [pass, setPass] = useState('sample-password');
+  const real = live && role !== 'admin';
+  const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState(real ? '' : 'sample@example.com');
+  const [pass, setPass] = useState(real ? '' : 'sample-password');
   const [code, setCode] = useState('');
   const [second, setSecond] = useState(false);
   const [error, setError] = useState('');
@@ -21,7 +24,11 @@ export default function Login({ role, then }) {
     setCode('');
     setError('');
   });
-  const submit = (e) => {
+  const sample = () => {
+    setRole(role);
+    go(then || HOME[role]);
+  };
+  const submit = async (e) => {
     e.preventDefault();
     if (!email.trim() || !pass) return setError('ایمیل و رمز را بنویس.');
     if (role === 'admin' && !second) {
@@ -29,8 +36,14 @@ export default function Login({ role, then }) {
       return setSecond(true);
     }
     if (second && !/^\d{6}$/.test(code)) return setError('کد شش‌رقمی اپ رمزساز را بنویس. در پیش‌نمایش هر شش رقمی کار می‌کند.');
-    setRole(role);
-    return go(then || HOME[role]);
+    if (real) {
+      setBusy(true);
+      setError('');
+      const { error: problem } = await signIn(email, pass);
+      setBusy(false);
+      return problem ? setError(problem) : go('/membership-status');
+    }
+    return sample();
   };
   return (
     <Frame title={TITLE[role]} plain>
@@ -77,9 +90,14 @@ export default function Login({ role, then }) {
                 dir="ltr"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                autoComplete="off"
+                autoComplete={real ? 'email' : 'off'}
               />
-              <Password label="رمز عبور" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="off" />
+              <Password
+                label="رمز عبور"
+                value={pass}
+                onChange={(e) => setPass(e.target.value)}
+                autoComplete={real ? 'current-password' : 'off'}
+              />
             </>
           )}
           {error && (
@@ -87,9 +105,14 @@ export default function Login({ role, then }) {
               {t(error)}
             </p>
           )}
-          <button type="submit" className="cta">
+          <button type="submit" className="cta" disabled={busy} aria-busy={busy}>
             {t(role === 'admin' && !second ? 'ادامه' : 'ورود')}
           </button>
+          {real && (
+            <button type="button" className="ghost full" onClick={sample}>
+              {t('دیدن پنل نمونه')}
+            </button>
+          )}
           {role !== 'admin' && (
             <p className="switch">
               <Link to="/reset-password">{t('رمز را فراموش کرده‌ام')}</Link>

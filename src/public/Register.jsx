@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Link, art, useApp, useBack, useSpace, Pic } from '../lib/app.jsx';
 import { fa } from '../lib/text.js';
+import { join, live } from '../lib/server.js';
 import { Switch } from '../parts/Profile.jsx';
 import Frame from './Frame.jsx';
 import Field, { Password } from './Field.jsx';
@@ -60,6 +61,8 @@ export default function Register({ role }) {
   const [agree, setAgree] = useState(false);
   const [tried, setTried] = useState(false);
   const [left, setLeft] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState('');
   const form = useRef(null);
   const head = useRef(null);
 
@@ -105,8 +108,9 @@ export default function Register({ role }) {
   };
   useBack(step > 0, () => move(step - 1));
 
-  const next = (e) => {
+  const next = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (Object.keys(faults).length) {
       setTried(false);
       requestAnimationFrame(() => setTried(true));
@@ -114,6 +118,16 @@ export default function Register({ role }) {
     }
     if (step < 2) move(step + 1);
     else {
+      if (live) {
+        setBusy(true);
+        setRefused('');
+        const { error } = await join(role, f, pass);
+        setBusy(false);
+        if (error) {
+          setRefused(error);
+          return;
+        }
+      }
       set({ role, f, step: 0, sent: true, mailed: false });
       setPass('');
       setAgain('');
@@ -412,6 +426,11 @@ export default function Register({ role }) {
             </>
           )}
 
+          {refused && (
+            <p className="bad" role="alert">
+              {t(refused)}
+            </p>
+          )}
           <div className="go">
             {step > 0 && (
               <button type="button" className="ghost" onClick={() => move(step - 1)}>
@@ -419,8 +438,8 @@ export default function Register({ role }) {
                 {t('برگشت')}
               </button>
             )}
-            <button type="submit" className="cta">
-              {t(step === 2 ? 'ثبت‌نام' : 'ادامه')}
+            <button type="submit" className="cta" disabled={busy} aria-busy={busy}>
+              {t(busy ? 'در حال فرستادن' : step === 2 ? 'ثبت‌نام' : 'ادامه')}
             </button>
           </div>
           <p className="switch">
