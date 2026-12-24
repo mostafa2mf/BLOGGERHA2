@@ -1,8 +1,18 @@
-import { Link, Shell, Split, useScreen, Pic } from '../lib/app.jsx';
+import { useState } from 'react';
+import { Icon, Link, Shell, Split, useApp, useScreen, Pic } from '../lib/app.jsx';
+import Scan from '../parts/Scan.jsx';
 import * as model from './Campaigns.logic.js';
 
 export default function Campaigns() {
   const { v, t } = useScreen(model);
+  const { go } = useApp();
+  const [door, setDoor] = useState(false);
+  const scan = (
+    <button type="button" className="cta quiet wide-cta" onClick={() => setDoor(true)}>
+      <Icon name="qr" />
+      {t('اسکن کارت ورود')}
+    </button>
+  );
   return (
     <Shell id="Campaigns" sub={t('همه کمپین‌ها')} title={t(v.title)}>
       <Split back="همه کمپین‌ها">
@@ -73,6 +83,7 @@ export default function Campaigns() {
           {v.isCheck && (
             <>
               <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: '700' }}>{t('چه کسانی آمدند؟')}</h3>
+              {scan}
               {v.guests.map((g, index) => (
                 <div
                   key={g.id ?? index}
@@ -169,6 +180,7 @@ export default function Campaigns() {
           {v.isReady && (
             <>
               <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: '700' }}>{t('مهمان‌های فردا')}</h3>
+              {scan}
               {v.coming.map((g, index) => (
                 <div
                   key={g.id ?? index}
@@ -185,7 +197,9 @@ export default function Campaigns() {
                   <span style={{ fontSize: '14px', fontWeight: '700', color: g.c }}>{t(g.state)}</span>
                 </div>
               ))}
-              <p style={{ margin: '12px 0 0', color: 'var(--ink-2)' }}>{t('ثبت حضور فردا ساعت ۱۸:۳۰ باز می‌شود.')}</p>
+              <p style={{ margin: '12px 0 0', color: 'var(--ink-2)' }}>
+                {t('ثبت حضور فردا ساعت ۱۸:۳۰ باز می‌شود. در این پیش‌نمایش از همین حالا کار می‌کند.')}
+              </p>
             </>
           )}
           {v.isOpen && (
@@ -275,8 +289,25 @@ export default function Campaigns() {
               ))}
             </>
           )}
+          {v.again && (
+            <div className="again">
+              <button
+                type="button"
+                className="cta quiet wide-cta"
+                disabled={v.waiting}
+                onClick={() => {
+                  go('/business/campaigns/new');
+                  v.copy();
+                }}
+              >
+                {t('ساخت دوباره از روی این')}
+              </button>
+              {v.waiting && <p className="muted">{t('یک کمپین تازه پیش مدیر است. بعد از نتیجه آن، دوباره می‌سازید.')}</p>}
+            </div>
+          )}
         </section>
       </Split>
+      {door && <Scan campaign={v.cur.id} guests={v.door} here={v.here} onGuest={v.letIn} onClose={() => setDoor(false)} />}
     </Shell>
   );
 }

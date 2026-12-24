@@ -104,6 +104,15 @@ export function logic(s, set, peek) {
       bg: b === cur ? 'var(--acc-soft)' : 'transparent',
       open: () => set({ open: b.id, sure: false }),
     })),
+    sheets: [
+      {
+        name: 'اعضا',
+        rows: [
+          ['نام', 'گروه', 'نقش و شهر', 'وضعیت', 'مورد باز'],
+          ...shown.map((b) => [b.name, b.tab, b.line, s.off[b.id] ? 'مسدود' : 'فعال', b.open || 0]),
+        ],
+      },
+    ],
     empty: !shown.length,
     has: !!cur,
     cur: cur || {},

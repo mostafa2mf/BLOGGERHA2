@@ -1,8 +1,11 @@
 import { Shell, Split, useScreen, Pic } from '../lib/app.jsx';
+import AddToCalendar from '../parts/Calendar.jsx';
+import { VISIT, usePass } from './visit.jsx';
 import * as model from './Invites.logic.js';
 
 export default function Invites() {
   const { v, t, field } = useScreen(model);
+  const pass = usePass();
   return (
     <Shell id="Invites" sub={t('دعوت‌ها و همکاری‌ها')} title={t(v.title)}>
       <Split back="همه دعوت‌ها">
@@ -121,6 +124,10 @@ export default function Invites() {
               <p style={{ margin: '4px 0 14px', color: 'var(--ink-2)' }}>
                 {t('روز قرار، مجموعه حضورت را ثبت می‌کند و بعد ارسال ریویو باز می‌شود.')}
               </p>
+              <div className="ways" style={{ marginBottom: '10px' }}>
+                {pass.button}
+                <AddToCalendar {...VISIT} />
+              </div>
               <button
                 onClick={v.back}
                 style={{
@@ -321,6 +328,7 @@ export default function Invites() {
           )}
         </section>
       </Split>
+      {pass.sheet}
     </Shell>
   );
 }

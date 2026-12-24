@@ -1,4 +1,5 @@
 import { Link } from '../lib/app.jsx';
+import { ME } from '../data/me.js';
 import Profile from '../parts/Profile.jsx';
 
 const FIELDS = [
@@ -8,7 +9,6 @@ const FIELDS = [
   ['kind', 'دسته', ['غذا و کافه', 'سفر', 'زیبایی', 'سبک زندگی']],
   ['fans', 'تعداد فالوور', 'number'],
 ];
-const INIT = { name: 'نیلوفر رستگار', page: 'niloufar.eats', city: 'تهران', kind: 'غذا و کافه', fans: '48000' };
 
 export default function BloggerProfile() {
   return (
@@ -16,7 +16,7 @@ export default function BloggerProfile() {
       id="BloggerProfile"
       title="نیلوفر رستگار"
       fields={FIELDS}
-      init={INIT}
+      init={ME}
       aside={(now, t) => (
         <aside className="paper-card" aria-label={t('اعتبار تو')}>
           <h2>{t('اعتبار تو')}</h2>

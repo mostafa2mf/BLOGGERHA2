@@ -16,7 +16,7 @@ const NEWS = [
 ];
 
 export default function Profile({ id, title, fields, init, aside }) {
-  const { t, say } = useApp();
+  const { t, say, look, setLook } = useApp();
   const signOut = useSignOut();
   const [s, set] = useSpace(id, {
     form: null,
@@ -85,6 +85,21 @@ export default function Profile({ id, title, fields, init, aside }) {
               </div>
             )}
             {!dirty && s.saved && <p className="done">{t('تغییرها در صف بررسی مدیر است.')}</p>}
+          </section>
+
+          <section>
+            <h2>{t('ظاهر')}</h2>
+            <div className="chips" role="group" aria-label={t('ظاهر')}>
+              {[
+                ['auto', 'مثل دستگاه'],
+                ['light', 'حالت روشن'],
+                ['dark', 'حالت تیره'],
+              ].map(([k, name]) => (
+                <button key={k} type="button" aria-pressed={look === k} onClick={() => setLook(k)}>
+                  {t(name)}
+                </button>
+              ))}
+            </div>
           </section>
 
           <section>

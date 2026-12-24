@@ -31,6 +31,7 @@
   --ok-ink: #a9d0ad;
   --off: #5d5139;
   --knob: #fffaf0;
+  --mark: #d8c9a8;
   --veil: rgba(3, 2, 1, 0.78);
   --drop: 0 18px 44px rgba(0, 0, 0, 0.6);
   --room: url('../assets/room-dark.jpg');
@@ -79,6 +80,7 @@
   --danger: #96321c;
   --ok-ink: #2a5c36;
   --off: #b9aa90;
+  --mark: #1d1a16;
   --veil: rgba(48, 38, 24, 0.5);
   --drop: 0 18px 44px rgba(80, 60, 30, 0.24);
   --room: url('../assets/room-light.jpg');

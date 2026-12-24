@@ -1,4 +1,5 @@
 import { Shell, Split, useScreen } from '../lib/app.jsx';
+import Export from '../parts/Export.jsx';
 import * as model from './Members.logic.js';
 
 export default function Members() {
@@ -52,6 +53,7 @@ export default function Members() {
           </div>
         </div>
       </div>
+      <Export name="members" sheets={v.sheets} />
       <Split back="همه اعضا">
         <section
           aria-label={t('فهرست اعضا')}

@@ -91,6 +91,15 @@ export default function Sprite() {
         <symbol id="moon" viewBox="0 0 24 24">
           <path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z" />
         </symbol>
+        <symbol id="date" viewBox="0 0 24 24">
+          <path d="M4.500 6h15v14h-15zM4.500 10.500h15M8.500 3.500V7M15.500 3.500V7M12 13v4M10 15h4" />
+        </symbol>
+        <symbol id="down" viewBox="0 0 24 24">
+          <path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14" />
+        </symbol>
+        <symbol id="qr" viewBox="0 0 24 24">
+          <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500H14zM17.500 17.500H20V20h-2.500zM14 20h.500M20 14v.500" />
+        </symbol>
         <symbol id="close" viewBox="0 0 24 24">
           <path d="M6 6l12 12M18 6L6 18" />
         </symbol>

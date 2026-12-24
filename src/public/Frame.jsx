@@ -3,7 +3,7 @@ import { Back, Link, LangButton, Logo, ThemeButton, useApp } from '../lib/app.js
 
 /** Header and footer of every public page. The admin entrance is deliberately not mentioned here. */
 export default function Frame({ title, children, plain }) {
-  const { t, role, reset, say, spaces } = useApp();
+  const { t, role, reset, say, spaces, calm, setCalm } = useApp();
   const main = useRef(null);
   useEffect(() => {
     document.title = title ? `${t(title)} | ${t('بلاگرها')}` : t('بلاگرها');
@@ -17,7 +17,7 @@ export default function Frame({ title, children, plain }) {
       <header className="bar">
         <Link to="/" className="brand">
           <Logo />
-          <span>{t('بلاگرها')}</span>
+          <span className="word">{t('بلاگرها')}</span>
         </Link>
         <i />
         <ThemeButton />
@@ -39,12 +39,20 @@ export default function Frame({ title, children, plain }) {
       </header>
       <main ref={main} tabIndex={-1} className={plain ? 'plain' : undefined}>
         {plain && <Back />}
+        {plain && __DEMO__ && (
+          <p className="demo" role="note">
+            {t('نسخه نمایشی است. چیزی فرستاده نمی‌شود، پس اطلاعات و رمز واقعی ننویس.')}
+          </p>
+        )}
         {children}
       </main>
       <footer>
-        <strong>
+        <strong className="lockup" dir="ltr">
           <Logo />
-          {t('بلاگرها')}
+          <span>
+            Bloggerha
+            <small>CREATORS / BRANDS</small>
+          </span>
         </strong>
         <nav aria-label={t('پیوندهای پایانی')}>
           <Link to="/register/blogger">{t('ثبت‌نام بلاگر')}</Link>
@@ -52,7 +60,12 @@ export default function Frame({ title, children, plain }) {
           <Link to="/membership-status">{t('وضعیت عضویت')}</Link>
           <Link to="/terms">{t('قوانین و حریم خصوصی')}</Link>
         </nav>
-        {__HASH__ && Object.keys(spaces).length > 0 && (
+        {!plain && (
+          <button type="button" aria-pressed={calm} onClick={() => setCalm(!calm)}>
+            {t(calm ? 'روشن کردن حرکت' : 'توقف حرکت')}
+          </button>
+        )}
+        {__DEMO__ && Object.keys(spaces).length > 0 && (
           <button
             type="button"
             onClick={() => {

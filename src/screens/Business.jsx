@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { Link, Shell, useApp, useSpace } from '../lib/app.jsx';
 import { fa } from '../lib/text.js';
+import Compare from '../parts/Compare.jsx';
+import Start from '../parts/Start.jsx';
 
 const PEOPLE = [
-  { id: 1, name: 'نیلوفر', full: 'نیلوفر رستگار', info: 'غذا و کافه، ۴۸ هزار فالوور', past: '۶ همکاری تمام‌شده' },
-  { id: 2, name: 'کیان', full: 'کیان مهرجو', info: 'سبک زندگی، ۱۲۰ هزار فالوور', past: '۱۱ همکاری تمام‌شده' },
-  { id: 3, name: 'ترانه', full: 'ترانه سپهری', info: 'سفر، ۳۱ هزار فالوور', past: 'اولین همکاری' },
-  { id: 4, name: 'بردیا', full: 'بردیا کاوه', info: 'غذا، ۲۶ هزار فالوور', past: '۲ همکاری تمام‌شده' },
+  { id: 1, name: 'نیلوفر', full: 'نیلوفر رستگار', kind: 'غذا و کافه', city: 'تهران', fans: 48, done: 6, score: 92, onTime: '۵ از ۶' },
+  { id: 2, name: 'کیان', full: 'کیان مهرجو', kind: 'سبک زندگی', city: 'شیراز', fans: 120, done: 11, score: 88, onTime: '۱۰ از ۱۱' },
+  { id: 3, name: 'ترانه', full: 'ترانه سپهری', kind: 'سفر', city: 'اصفهان', fans: 31, done: 0, score: 0, onTime: 'هنوز ندارد' },
+  { id: 4, name: 'بردیا', full: 'بردیا کاوه', kind: 'غذا', city: 'تهران', fans: 26, done: 2, score: 81, onTime: '۲ از ۲' },
 ];
 const SEATED = ['سارا', 'مانی', 'هستی', 'آرش', 'یلدا'];
 
@@ -13,6 +16,8 @@ export default function Business() {
   const { t, say, spaces } = useApp();
   const [s, set] = useSpace('business', { log: [] });
   const { log } = s;
+  const [picked, setPicked] = useState([]);
+  const [side, setSide] = useState(false);
   const queue = PEOPLE.filter((p) => !log.some((l) => l.id === p.id));
   const fresh = log.filter((l) => l.ok).map((l) => PEOPLE.find((p) => p.id === l.id).name);
   const taken = SEATED.length + fresh.length;
@@ -22,7 +27,9 @@ export default function Business() {
     ...fresh.map((name) => ({ name, fresh: true })),
     ...Array.from({ length: free }, () => ({})),
   ];
+  const chosen = queue.filter((p) => picked.includes(p.id));
   const act = (p, ok) => {
+    setPicked(picked.filter((id) => id !== p.id));
     set({ log: [...log, { id: p.id, ok }] });
     say(ok ? p.full + ' پذیرفته شد.' : 'درخواست ' + p.full + ' رد شد.', () => set({ log }));
   };
@@ -81,6 +88,7 @@ export default function Business() {
           <Link to="/business/campaigns">{t('دیدن مهمان‌ها')}</Link>
         </p>
       )}
+      <Start role="business" />
       <div className="seating">
         <section className="table-top" aria-label={t('صندلی‌های کمپین صبحانه آخر هفته')}>
           <ul>
@@ -101,12 +109,24 @@ export default function Business() {
         </section>
         <section className="queue">
           <h2>{t('چه کسی سر میز بنشیند؟')}</h2>
+          {queue.length > 1 && <p className="muted">{t('دو یا سه نفر را علامت بزنید تا کنار هم مقایسه شوند.')}</p>}
           {queue.map((p) => (
             <div key={p.id}>
+              {queue.length > 1 && (
+                <label className="mark-box">
+                  <input
+                    type="checkbox"
+                    checked={picked.includes(p.id)}
+                    disabled={chosen.length === 3 && !picked.includes(p.id)}
+                    aria-label={t('مقایسه') + ' ' + t(p.full)}
+                    onChange={() => setPicked(picked.includes(p.id) ? picked.filter((id) => id !== p.id) : [...picked, p.id])}
+                  />
+                </label>
+              )}
               <div>
                 <strong>{t(p.full)}</strong>
-                <span>{t(p.info)}</span>
-                <span className="when">{t(p.past)}</span>
+                <span>{t(p.kind + '، ' + fa(p.fans) + ' هزار فالوور')}</span>
+                <span className="when">{t(p.done ? fa(p.done) + ' همکاری تمام‌شده' : 'اولین همکاری')}</span>
               </div>
               <button type="button" className="ghost" onClick={() => act(p, false)} aria-label={t('رد') + ' ' + t(p.full)}>
                 {t('رد')}
@@ -116,6 +136,11 @@ export default function Business() {
               </button>
             </div>
           ))}
+          {chosen.length > 1 && (
+            <button type="button" className="cta wide-cta" onClick={() => setSide(true)}>
+              {t('مقایسه ' + fa(chosen.length) + ' نفر')}
+            </button>
+          )}
           {!queue.length && <p className="muted">{t('همه درخواست‌ها جواب گرفتند. درخواست تازه همین‌جا می‌آید.')}</p>}
           {queue.length > 0 && !free && <p className="muted">{t('همه صندلی‌ها پر است. برای پذیرش، اول یک جا باز کنید.')}</p>}
         </section>
@@ -149,6 +174,17 @@ export default function Business() {
           </tbody>
         </table>
       </section>
+      {side && chosen.length > 1 && (
+        <Compare
+          people={chosen}
+          free={free}
+          onClose={() => setSide(false)}
+          onAccept={(p) => {
+            setSide(false);
+            act(p, true);
+          }}
+        />
+      )}
     </Shell>
   );
 }

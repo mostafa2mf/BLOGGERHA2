@@ -3,6 +3,7 @@ import { fa, translate } from './text.js';
 import { pulse } from './pulse.js';
 import { NAV } from './nav.js';
 import { art, twin } from './art.js';
+import { MARK, MARK_BOX } from './mark.js';
 
 export { art };
 const Ctx = createContext(null);
@@ -22,13 +23,15 @@ const stored = () => {
   }
 };
 // The preview file remembers its sample state on this device. A real build starts clean and asks the server.
-const saved = __HASH__ ? { ...stored(), ...window.claude?.hot?.data } : {};
+const saved = __DEMO__ ? { ...stored(), ...window.claude?.hot?.data } : {};
 
-const savedTheme = () => {
+const LOOK = 'bloggerha-look';
+const savedLook = () => {
   try {
-    return window.localStorage.getItem('bloggerha-theme') === 'light' ? 'light' : 'dark';
+    const x = window.localStorage.getItem(LOOK);
+    return x === 'light' || x === 'dark' ? x : 'auto';
   } catch {
-    return 'dark';
+    return 'auto';
   }
 };
 
@@ -52,16 +55,23 @@ export function AppProvider({ children }) {
   // Which panel this visitor is signed in to. The real check belongs on the server.
   const [role, setRole] = useState(saved.role || null);
   const [toast, setToast] = useState(null);
-  const [theme, setTheme] = useState(savedTheme);
+  // 'auto' follows the device; the other two are the person's own choice
+  const [look, setLook] = useState(savedLook);
+  const deviceDark = useMedia('(prefers-color-scheme: dark)');
+  const [calm, setCalm] = useState(!!saved.calm);
+  const device = deviceDark ? 'dark' : 'light';
+  const theme = look === 'auto' ? device : look;
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'light' ? '#efe9e1' : '#060505');
+  }, [theme]);
+  useEffect(() => {
     try {
-      window.localStorage.setItem('bloggerha-theme', theme);
+      window.localStorage.setItem(LOOK, look);
     } catch {
       /* the choice then lasts for this visit only */
     }
-  }, [theme]);
+  }, [look]);
   const trail = useRef([]);
   const here = useRef(path);
   // Open parts of a screen, such as a detail or a form step, close first when Back is pressed.
@@ -88,14 +98,14 @@ export function AppProvider({ children }) {
     return () => window.removeEventListener(event, sync);
   }, []);
   useEffect(() => {
-    if (!__HASH__) return;
+    if (!__DEMO__) return;
     window.claude?.hot?.snapshot?.(() => ({ lang, spaces: shelf(spaces), role }));
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({ lang, spaces: shelf(spaces), role }));
+      window.localStorage.setItem(KEY, JSON.stringify({ lang, spaces: shelf(spaces), role, calm }));
     } catch {
       /* private windows still work, without memory */
     }
-  }, [lang, spaces, role]);
+  }, [lang, spaces, role, calm]);
   const say = useCallback((text, undo) => setToast({ text, undo, key: Date.now() }), []);
   const reset = useCallback(() => {
     setSpaces({});
@@ -127,8 +137,30 @@ export function AppProvider({ children }) {
   }, [go, role]);
   const t = useCallback((value) => translate(value, lang), [lang]);
   const value = useMemo(
-    () => ({ lang, setLang, theme, setTheme, path, go, back, inner, t, spaces, setSpaces, role, setRole, toast, setToast, say, reset }),
-    [lang, theme, path, go, back, t, spaces, role, toast, say, reset],
+    () => ({
+      lang,
+      setLang,
+      theme,
+      device,
+      look,
+      setLook,
+      calm,
+      setCalm,
+      path,
+      go,
+      back,
+      inner,
+      t,
+      spaces,
+      setSpaces,
+      role,
+      setRole,
+      toast,
+      setToast,
+      say,
+      reset,
+    }),
+    [lang, theme, device, look, calm, path, go, back, t, spaces, role, toast, say, reset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -190,18 +222,18 @@ export function useSpace(space, initial) {
   return [s, set];
 }
 
-export function useWide(min) {
-  const query = `(min-width: ${min}px)`;
-  const [wide, setWide] = useState(() => window.matchMedia(query).matches);
+function useMedia(query) {
+  const [yes, setYes] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
     const m = window.matchMedia(query);
-    const on = () => setWide(m.matches);
+    const on = () => setYes(m.matches);
     on();
     m.addEventListener('change', on);
     return () => m.removeEventListener('change', on);
   }, [query]);
-  return wide;
+  return yes;
 }
+export const useWide = (min) => useMedia(`(min-width: ${min}px)`);
 
 export function Icon({ name, size = 22 }) {
   return (
@@ -227,10 +259,15 @@ export function Pic({ src, alt = '', ...rest }) {
 }
 
 export function ThemeButton() {
-  const { t, theme, setTheme } = useApp();
+  const { t, theme, device, setLook } = useApp();
   const next = theme === 'dark' ? 'light' : 'dark';
   return (
-    <button type="button" className="round" aria-label={t(next === 'light' ? 'حالت روشن' : 'حالت تیره')} onClick={() => setTheme(next)}>
+    <button
+      type="button"
+      className="round"
+      aria-label={t(next === 'light' ? 'حالت روشن' : 'حالت تیره')}
+      onClick={() => setLook(next === device ? 'auto' : next)}
+    >
       <Icon name={next === 'light' ? 'sun' : 'moon'} />
     </button>
   );
@@ -341,7 +378,7 @@ export function Shell({ id, sub, title, action, children }) {
       <nav className="menu" aria-label={t('منوی اصلی')}>
         <Link to={items[0].to} className="brand">
           <Logo />
-          <span>{t('بلاگرها')}</span>
+          <span className="word">{t('بلاگرها')}</span>
         </Link>
         {items.map((n) => (
           <Link key={n.id} to={n.to} className="item" aria-current={n.id === id ? 'page' : undefined}>
@@ -357,11 +394,11 @@ export function Shell({ id, sub, title, action, children }) {
       </nav>
       <div className="page">
         <header className="top">
-          <Back round />
           <Link to={items[0].to} className="brand small">
             <Logo />
-            <span>{t('بلاگرها')}</span>
+            <span className="word">{t('بلاگرها')}</span>
           </Link>
+          <Back round />
           <div className="heading">
             <p>{sub}</p>
             <h1 aria-live="polite">{title}</h1>
@@ -381,19 +418,10 @@ export function Shell({ id, sub, title, action, children }) {
   );
 }
 
-/** A plate seen through a camera frame. */
 export function Logo() {
   return (
-    <svg className="logo" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-      <path
-        d="M3 11V6a3 3 0 0 1 3-3h5M21 3h5a3 3 0 0 1 3 3v5M29 21v5a3 3 0 0 1-3 3h-5M11 29H6a3 3 0 0 1-3-3v-5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <circle cx="16" cy="16" r="7.500" fill="var(--acc)" />
-      <circle cx="16" cy="16" r="3" fill="var(--bg)" />
+    <svg className="logo" viewBox={MARK_BOX.join(' ')} aria-hidden="true">
+      <path d={MARK} fillRule="evenodd" fill="currentColor" />
     </svg>
   );
 }

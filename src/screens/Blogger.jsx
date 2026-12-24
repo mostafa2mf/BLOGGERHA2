@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { Icon, Link, Shell, art, useApp, useSpace, Pic } from '../lib/app.jsx';
 import { OFFERS } from '../data/offers.js';
 import { OfferCard, OfferSheet, useOffers } from '../parts/Offer.jsx';
+import AddToCalendar from '../parts/Calendar.jsx';
+import Start from '../parts/Start.jsx';
+import { VISIT, usePass } from './visit.jsx';
 import { reviewSlots } from './Invites.logic.js';
 
 export default function Blogger() {
   const { t, lang, say } = useApp();
   const [s, set] = useSpace('blogger', { stage: {}, photos: [true, true, false, false] });
-  const { asked, kept, ask, keep } = useOffers();
+  const { asked, kept, ask, keep, match } = useOffers();
   const [open, setOpen] = useState(null);
   const answer = s.stage[1];
   const reply = (x) => {
@@ -16,10 +19,14 @@ export default function Blogger() {
     if (x) say(x === 'ready' ? 'حضورت تأیید شد.' : 'انصرافت ثبت شد.', () => set({ stage: before }));
   };
   const review = reviewSlots(s);
-  const offers = OFFERS.filter((o) => !asked[o.id] && !o.opens).slice(0, 3);
+  const pass = usePass();
+  const offers = OFFERS.filter((o) => !asked[o.id] && !o.opens)
+    .sort((a, b) => match(b).score - match(a).score)
+    .slice(0, 3);
   const title = answer === 'gone' ? 'فردا قراری نداری' : answer ? 'فردا عصر مهمان باغ انار هستی' : 'ساعت قرار فردا عوض شده';
   return (
     <Shell id="Blogger" sub={t('سلام نیلوفر، امروز چهارشنبه ۲ دی')} title={t(title)}>
+      <Start role="blogger" />
       <div className="home">
         <section className={answer === 'gone' ? 'visit off' : 'visit'} aria-label={t('قرار بعدی')}>
           <Pic src={art.cafe} alt="" />
@@ -51,6 +58,8 @@ export default function Blogger() {
             {answer && (
               <div className="ways">
                 <p className="done">{t(answer === 'gone' ? 'جای تو به بلاگر دیگری رسید.' : 'حضورت تأیید شد. فردا می‌بینیمت.')}</p>
+                {answer !== 'gone' && pass.button}
+                {answer !== 'gone' && <AddToCalendar {...VISIT} />}
                 <button type="button" className="cta quiet" onClick={() => reply(undefined)}>
                   {t('تغییر پاسخ')}
                 </button>
@@ -103,11 +112,12 @@ export default function Blogger() {
         </div>
         <div className="offers">
           {offers.map((o) => (
-            <OfferCard key={o.id} offer={o} kept={!!kept[o.id]} onKeep={() => keep(o)} onOpen={() => setOpen(o)} />
+            <OfferCard key={o.id} offer={o} match={match(o)} kept={!!kept[o.id]} onKeep={() => keep(o)} onOpen={() => setOpen(o)} />
           ))}
         </div>
       </section>
-      {open && <OfferSheet offer={open} asked={!!asked[open.id]} onAsk={ask} onClose={() => setOpen(null)} />}
+      {pass.sheet}
+      {open && <OfferSheet offer={open} match={match(open)} asked={!!asked[open.id]} onAsk={ask} onClose={() => setOpen(null)} />}
     </Shell>
   );
 }

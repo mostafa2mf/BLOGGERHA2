@@ -1,4 +1,4 @@
-import { Link, Shell, Split, useScreen } from '../lib/app.jsx';
+import { Icon, Link, Shell, Split, useScreen } from '../lib/app.jsx';
 import * as model from './Admin.logic.js';
 
 function Desk({ v, t, field }) {
@@ -51,11 +51,21 @@ function Desk({ v, t, field }) {
       </div>
       <Split back="همه پرونده‌ها">
         <section aria-label={t('صف تصمیم')} style={{ flex: '1 1 340px', minWidth: '0' }}>
+          <div className="many">
+            <button type="button" className="ghost" onClick={v.flip}>
+              {t(v.multi ? 'پایان انتخاب' : 'انتخاب چندتایی')}
+            </button>
+            {v.multi && (
+              <button type="button" className="ghost" onClick={v.pickAll}>
+                {t(v.allOn ? 'هیچ‌کدام' : 'همه')}
+              </button>
+            )}
+          </div>
           {v.list.map((q, index) => (
             <button
               key={q.id ?? index}
-              onClick={q.open}
-              aria-pressed={q.on}
+              onClick={v.multi ? q.pick : q.open}
+              {...(v.multi ? { role: 'checkbox', 'aria-checked': q.picked } : { 'aria-pressed': q.on })}
               style={{
                 width: '100%',
                 display: 'flex',
@@ -71,6 +81,7 @@ function Desk({ v, t, field }) {
               }}
               type="button"
             >
+              {v.multi && <span className="tick-box">{q.picked && <Icon name="tick" size={18} />}</span>}
               <span style={{ flex: '1', minWidth: '0' }}>
                 <span style={{ display: 'block', fontSize: '17px', fontWeight: '700' }}>{t(q.name)}</span>
                 <span style={{ display: 'block', fontSize: '14px', color: q.sub }}>{t(q.kind)}</span>
@@ -78,6 +89,17 @@ function Desk({ v, t, field }) {
               <span style={{ fontSize: '14px', fontWeight: '600', color: q.waitColor }}>{t(q.wait)}</span>
             </button>
           ))}
+          {v.multi && v.count > 0 && (
+            <div className="bulk glass">
+              <button type="button" className="cta" disabled={!v.whole} onClick={v.okAll}>
+                {t(v.okText)}
+              </button>
+              <button type="button" className="ghost" onClick={v.fixAll}>
+                {t(v.fixText)}
+              </button>
+              {v.lacking && <p>{t(v.lacking)}</p>}
+            </div>
+          )}
           {v.empty && <p style={{ margin: '20px 16px', color: 'var(--muted)' }}>{t('چیزی در این دسته منتظر نیست.')}</p>}
           {v.last && (
             <div

@@ -1,4 +1,5 @@
 import { Shell, art, useScreen } from '../lib/app.jsx';
+import Export from '../parts/Export.jsx';
 import * as model from './Stats.logic.js';
 
 export default function Stats() {
@@ -29,6 +30,7 @@ export default function Stats() {
           ))}
         </div>
       </div>
+      <Export name="stats" sheets={v.sheets} />
       <section>
         <h2 style={{ margin: '0', fontSize: '20px', lineHeight: '1.5', fontWeight: '800' }}>{t('از درخواست تا ریویو')}</h2>
         <p style={{ margin: '0 0 8px', fontSize: '14px', color: 'var(--muted)' }}>{t(v.loss)}</p>

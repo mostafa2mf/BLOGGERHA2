@@ -2,10 +2,18 @@ import { art } from '../lib/art.js';
 import { dayText } from '../lib/dates.js';
 import { fa } from '../lib/text.js';
 
-export const space = 'business';
-export const initial = { log: [], open: 1, seen: { 'ساغر امینی': 'in', 'پدرام نوری': 'in' }, done: false };
+// What each past or running campaign offered, so it can be made again.
+const AGAIN = {
+  1: { name: 'عصرانه پاییزی', gift: 'عصرانه دو نفره', pic: 'pastry', hour: '17:00', seats: 5, fans: 20, post: 0, reel: 0, story: 3 },
+  2: { name: 'تجربه منوی زمستانی', gift: 'شام دو نفره', pic: 'cafe', hour: '18:30', seats: 6, fans: 20, post: 1, reel: 0, story: 3 },
+  3: { name: 'صبحانه آخر هفته', gift: 'صبحانه دو نفره', pic: 'breakfast', hour: '9:30', seats: 8, fans: 20, post: 1, reel: 0, story: 2 },
+  5: { name: 'چای و کتاب', gift: 'چای و کیک دو نفره', pic: 'tea', hour: '17:00', seats: 8, fans: 10, post: 1, reel: 0, story: 0 },
+};
 
-export function logic(s, set, peek) {
+export const space = 'business';
+export const initial = { log: [], open: 1, seen: { 'ساغر امینی': 'in', 'پدرام نوری': 'in' }, done: false, arrived: {} };
+
+export function logic(s, set, peek, say) {
   // The admin desk writes its decision on item 7, which is this business's new campaign.
   const answer = (peek('admin').log || []).find((l) => l.id === 7)?.what;
   const state = !answer ? 'wait' : answer === 'تأیید شد' ? 'live' : answer === 'رد شد' ? 'refused' : 'sentBack';
@@ -62,7 +70,32 @@ export function logic(s, set, peek) {
   const came = people.filter((p) => s.seen[p] === 'in').length;
   const kind = cur.kind === 'check' && s.done ? 'checked' : cur.kind;
   const mark = (p, v) => () => set({ seen: { ...s.seen, [p]: v } });
+  const coming = [
+    ['سارا نیک‌پور', 1],
+    ['مانی آذر', 1],
+    ['هستی بهار', 1],
+    ['آرش دلاور', 1],
+    ['یلدا فتحی', 1],
+    ['نیلوفر رستگار', reply === 'ready' ? 1 : 0],
+  ];
+  const arrived = s.arrived || {};
+  const tomorrow = cur.kind === 'ready';
   const vals = {
+    // the door: who may come in, who already has, and what a scanned pass does
+    door: tomorrow ? coming.filter((p) => p[1]).map((p) => p[0]) : people,
+    here: (name) => (tomorrow ? !!arrived[name] : s.seen[name] === 'in'),
+    letIn: (name) => {
+      const before = tomorrow ? { arrived } : { seen: s.seen };
+      set(tomorrow ? { arrived: { ...arrived, [name]: true } } : { seen: { ...s.seen, [name]: 'in' } });
+      say('ورود ثبت شد: ' + name, () => set(before));
+    },
+    again: AGAIN[cur.id],
+    waiting: !!s.sent,
+    copy: () => {
+      const before = { f: s.f, step: s.step };
+      set({ f: { ...AGAIN[cur.id], iso: '2027-01-08', place: 'تهران، خیابان ایرانشهر', note: '' }, step: 1, tried: false });
+      say('از روی کمپین قبلی پر شد. زمان تازه را انتخاب کنید.', () => set(before));
+    },
     title: s.done ? (opening ? 'همه کمپین‌ها روی روال‌اند' : 'یک کمپین اصلاح می‌خواهد') : 'ثبت حضور تا امشب باز است',
     list: base.map((b) => ({
       ...b,
@@ -106,16 +139,9 @@ export function logic(s, set, peek) {
     },
     reopen: () => set({ done: false }),
     checkedText: fa(came) + ' نفر از ۵ نفر آمدند و حضورشان ثبت شد.',
-    coming: [
-      ['سارا نیک‌پور', 1],
-      ['مانی آذر', 1],
-      ['هستی بهار', 1],
-      ['آرش دلاور', 1],
-      ['یلدا فتحی', 1],
-      ['نیلوفر رستگار', reply === 'ready' ? 1 : 0],
-    ].map((p) => ({
+    coming: coming.map((p) => ({
       name: p[0],
-      state: p[1] ? 'می‌آید' : reply === 'gone' ? 'انصراف داد' : 'منتظر تأیید ساعت جدید',
+      state: arrived[p[0]] ? 'رسید' : p[1] ? 'می‌آید' : reply === 'gone' ? 'انصراف داد' : 'منتظر تأیید ساعت جدید',
       c: p[1] ? 'var(--ok-ink)' : 'var(--danger)',
     })),
     funnel: [

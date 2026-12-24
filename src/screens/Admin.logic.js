@@ -15,7 +15,10 @@ const applicant = ({ role, f }) => ({
 });
 
 export const space = 'admin';
-export const initial = { ...{ log: [], open: 1, mode: null }, ...{ log: [], open: 1, mode: null, tab: 'همه', find: '' } };
+export const initial = {
+  ...{ log: [], open: 1, mode: null },
+  ...{ log: [], open: 1, mode: null, tab: 'همه', find: '', multi: false, picked: [] },
+};
 
 export function logic(s, set, peek, say) {
   const items = [
@@ -136,6 +139,13 @@ export function logic(s, set, peek, say) {
     set({ log: s.log.concat([{ id: cur.id, what }]), mode: null, open: null });
     say(cur.name + ' ' + what, () => set({ log, open: cur.id, mode: null }));
   };
+  const chosen = left.filter((i) => s.picked.includes(i.id));
+  const whole = chosen.filter((i) => i.checks.every((k) => k[0]));
+  const many = (list, what) => () => {
+    const log = s.log;
+    set({ log: log.concat(list.map((i) => ({ id: i.id, what }))), picked: [], multi: false, open: null, mode: null });
+    say(fa(list.length) + ' پرونده ' + what, () => set({ log, picked: s.picked, multi: true }));
+  };
   const last = s.log[s.log.length - 1];
   const reasons = {
     fix: ['یک بخش ناقص است', 'اطلاعات با مدرک نمی‌خواند', 'تصویر مناسب نیست'],
@@ -153,6 +163,17 @@ export function logic(s, set, peek, say) {
   ];
   return {
     title: left.length ? fa(left.length) + ' تصمیم منتظر توست' : 'صف خالی شد',
+    multi: s.multi,
+    flip: () => set({ multi: !s.multi, picked: [] }),
+    allOn: shown.length > 0 && shown.every((i) => s.picked.includes(i.id)),
+    pickAll: () => set({ picked: shown.every((i) => s.picked.includes(i.id)) ? [] : shown.map((i) => i.id) }),
+    count: chosen.length,
+    whole: whole.length,
+    okText: 'تأیید ' + fa(whole.length) + ' پرونده',
+    fixText: 'برگرداندن ' + fa(chosen.length) + ' پرونده',
+    lacking: chosen.length > whole.length ? fa(chosen.length - whole.length) + ' پرونده نقص دارد و تأیید نمی‌شود.' : '',
+    okAll: many(whole, 'تأیید شد'),
+    fixAll: many(chosen, 'برای اصلاح برگشت'),
     find: s.find,
     onFind: (e) => set({ find: e.target.value }),
     tabs: ['همه', 'عضویت', 'کمپین', 'ریویو', 'پروفایل'].map((t) => ({
@@ -167,10 +188,12 @@ export function logic(s, set, peek, say) {
       return {
         ...i,
         on,
-        bg: on ? 'var(--acc-soft)' : 'transparent',
+        bg: s.multi ? (s.picked.includes(i.id) ? 'var(--acc-soft)' : 'transparent') : on ? 'var(--acc-soft)' : 'transparent',
         fg: 'var(--text)',
         sub: on ? 'var(--text-2)' : 'var(--muted)',
         waitColor: i.late ? 'var(--warn)' : 'var(--muted)',
+        picked: s.picked.includes(i.id),
+        pick: () => set({ picked: s.picked.includes(i.id) ? s.picked.filter((x) => x !== i.id) : [...s.picked, i.id] }),
         open: () => set({ open: i.id, mode: null }),
       };
     }),

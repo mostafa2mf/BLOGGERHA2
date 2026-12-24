@@ -41,15 +41,16 @@ const SAY = {
  * above `words`. With `boxed` it stays in its own frame. Without WebGL the still backdrop from the styles remains.
  */
 export default function Stage({ side, words, boxed }) {
-  const { t, lang, theme } = useApp();
+  const { t, lang, theme, calm } = useApp();
   const canvas = useRef(null);
   const live = useRef(null);
   const now = useRef({});
-  now.current = { side, theme, lang, t };
+  now.current = { side, theme, lang, t, calm };
 
   useEffect(() => {
     const el = canvas.current;
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const still = () => reduce.matches || now.current.calm || window.__still;
     let [gone, raf, seen, turn, speed, deep, last] = [false, 0, true, 0, 0, 0, null];
     const undo = [];
     const on = (target, name, fn) => {
@@ -68,7 +69,16 @@ export default function Stage({ side, words, boxed }) {
       }
       undo.push(() => renderer.dispose());
       renderer.toneMapping = T.NeutralToneMapping;
-      renderer.transmissionResolutionScale = 0.7;
+      // 2 full, 1 lighter, 0 a still picture. It starts low on weak or saving devices and steps down if frames come late.
+      const weak = (navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 3 || navigator.connection?.saveData;
+      let level = weak ? 1 : 2;
+      let [count, since] = [0, 0];
+      const settle = () => {
+        renderer.transmissionResolutionScale = [0.5, 0.35, 0.7][level];
+        el.dataset.at = '';
+        el.dataset.level = level;
+      };
+      settle();
       const cam = new T.PerspectiveCamera(38, 1, 0.1, 60);
       const tint = {
         dark: { value: new T.Color(TINT[now.current.side].dark) },
@@ -92,23 +102,23 @@ export default function Stage({ side, words, boxed }) {
         if (!w || !h) return;
         if (el.dataset.at !== w + 'x' + h) {
           el.dataset.at = w + 'x' + h;
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio, w < 700 ? 2 : 1.5));
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio, level < 2 ? 1 : w < 700 ? 2 : 1.5));
           renderer.setSize(w, h, false);
           cam.aspect = w / h;
         }
         const wide = !boxed && cam.aspect > 1.1;
         const free = boxed ? h + 30 : (words?.current?.offsetTop ?? h * 0.48);
         const view = boxed ? h : window.innerHeight;
-        deep += ((boxed ? 0 : Math.min(1, window.scrollY / (view * 0.9))) - deep) * (calm.matches ? 1 : 0.12);
+        deep += ((boxed ? 0 : Math.min(1, window.scrollY / (view * 0.9))) - deep) * (still() ? 1 : 0.12);
         speed *= 0.94;
         turn += speed;
-        tint[mode].value.lerp(goal.set(TINT[who][mode]), calm.matches ? 1 : 0.06);
+        tint[mode].value.lerp(goal.set(TINT[who][mode]), still() ? 1 : 0.06);
         const fit = wide ? 1 : Math.max(1, 0.65 / cam.aspect, ((0.465 * view) / Math.max(150, free - 62)) * (boxed ? 1.35 : 1.08));
         const shot = made[mode];
         cam.position.set(...shot.at).multiplyScalar(boxed ? fit * 0.8 : fit * (1 + deep * 0.1));
         cam.lookAt(0, 0, 0);
         const [vw, vh] = [1000 * cam.aspect, 1000];
-        const start = document.documentElement.dir === 'rtl' ? 1 : -1;
+        const start = now.current.lang === 'fa' ? 1 : -1;
         const up = boxed || wide ? 0 : (0.5 - (62 + free) / 2 / view) * (1 - deep);
         cam.setViewOffset(vw, vh, wide ? start * vw * 0.2 * (1 - deep) : 0, vh * up, vw, vh);
         cam.updateProjectionMatrix();
@@ -120,17 +130,31 @@ export default function Stage({ side, words, boxed }) {
       const run = () => {
         cancelAnimationFrame(raf);
         raf = 0;
-        if (calm.matches || window.__still) frame(6);
+        if (still() || level === 0) frame(6);
         else if (seen && !document.hidden) {
+          [count, since] = [0, 0];
           const loop = (n) => {
             raf = requestAnimationFrame(loop);
             frame((n - begin) / 1000);
+            since ||= n;
+            count += 1;
+            // judge after the first second, over the next two and a half
+            if (n - since > 3500) {
+              const fps = ((count - 1) * 1000) / (n - since);
+              [count, since] = [0, 0];
+              if (fps < 24 && level > 0) {
+                level -= 1;
+                settle();
+                if (level === 0) run();
+              }
+            }
           };
           raf = requestAnimationFrame(loop);
         }
       };
       live.current = () => {
         Object.keys(made).forEach(write);
+        if (still() || (!raf && level > 0)) run();
         if (!raf) for (let i = 0; i < 2; i += 1) frame(6);
       };
       const eye = new IntersectionObserver(([e]) => {
@@ -140,6 +164,10 @@ export default function Stage({ side, words, boxed }) {
       eye.observe(el);
       undo.push(() => eye.disconnect());
       on(document, 'visibilitychange', run);
+      // a still scene is not redrawn while scrolling, but it still makes room for the text above it
+      on(window, 'scroll', () => {
+        if (!raf && !boxed) el.style.opacity = (1 - Math.min(1, window.scrollY / (window.innerHeight * 0.9)) * 0.7).toFixed(2);
+      });
       on(window, 'resize', () => !raf && frame(6));
       const area = boxed ? el : el.parentElement.querySelector('.hero');
       on(area, 'pointerdown', (e) => {
@@ -166,6 +194,6 @@ export default function Stage({ side, words, boxed }) {
 
   useEffect(() => {
     live.current?.();
-  }, [side, lang, theme]);
+  }, [side, lang, theme, calm]);
   return <canvas ref={canvas} className={boxed ? 'stage boxed' : 'stage'} aria-hidden="true" />;
 }

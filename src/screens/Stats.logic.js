@@ -39,6 +39,13 @@ export function logic(s, set, peek) {
   const vals = {
     title: 'از هر ۱۰۰ درخواست، ' + fa(Math.round((d.f[3] / d.f[0]) * 100)) + ' تا به ریویو رسید',
     range: Object.keys(D).map((k) => chip(k, s.range === k, () => set({ range: k }))),
+    sheets: [
+      {
+        name: 'مسیر درخواست',
+        rows: [['مرحله', 'تعداد', 'درصد از درخواست'], ...names.map((n, i) => [n, d.f[i], Math.round((d.f[i] / d.f[0]) * 100)])],
+      },
+      { name: 'عضو تازه', rows: [['بازه', 'تعداد'], ...d.j] },
+    ],
     loss: 'بازه قبل ' + fa(d.was.rate) + ' تا رسیده بود. بیشترین ریزش پیش از پذیرش است: ' + fa(d.f[0] - d.f[1]) + ' درخواست بی‌نتیجه.',
     funnel: names.map((text, i) => ({
       text,

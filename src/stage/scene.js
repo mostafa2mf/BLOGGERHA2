@@ -1,5 +1,6 @@
 // The phone and its light. Loaded only where it is shown, because three.js is large.
 import * as T from 'three';
+import { MARK, MARK_BOX } from '../lib/mark.js';
 
 const TAU = Math.PI * 2;
 const mesh = (geo, mat, x = 0, y = 0, z = 0) => {
@@ -356,8 +357,16 @@ function app(x, w, h, i) {
   round(x, w / 2 - 34, 12, 68, 19, 10);
   x.fillStyle = i.light ? '#1d1a16' : '#000';
   x.fill();
-  say(x, i.t.hello, at, 66, 13, 400, c.soft);
-  say(x, i.t.head, at, 93, 21, 700, c.main, w - 40);
+  x.save();
+  const tall = 40;
+  x.translate(i.rtl ? at - (tall * MARK_BOX[2]) / MARK_BOX[3] : at, 54);
+  x.scale(tall / MARK_BOX[3], tall / MARK_BOX[3]);
+  x.translate(-MARK_BOX[0], -MARK_BOX[1]);
+  x.fillStyle = i.light ? '#1d1a16' : '#d8c9a8';
+  x.fill(new Path2D(MARK), 'evenodd');
+  x.restore();
+  say(x, i.t.hello, at + d * 44, 66, 13, 400, c.soft);
+  say(x, i.t.head, at + d * 44, 93, 20, 700, c.main, w - 84);
   // light folded like cloth stands in for the venue's own photo
   const top = 112;
   round(x, 16, top, w - 32, 158, 24);

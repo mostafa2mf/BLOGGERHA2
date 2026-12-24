@@ -1,22 +1,37 @@
 import { Icon, Sheet, useApp, useSpace, Pic } from '../lib/app.jsx';
 import { fa } from '../lib/text.js';
+import { fit } from '../lib/fit.js';
+import { ME } from '../data/me.js';
+import { OFFERS } from '../data/offers.js';
 
 export const MY_FANS = 48;
 
 /** Requests and saved offers, shared by the home and offers screens. */
 export function useOffers() {
-  const { say } = useApp();
+  const { say, spaces } = useApp();
   const [s, set] = useSpace('blogger', { asked: { 2: true }, kept: {} });
   const ask = (o, on) => {
     const before = s.asked;
     set({ asked: { ...before, [o.id]: on } });
     say(on ? 'درخواستت فرستاده شد.' : 'درخواستت پس گرفته شد.', () => set({ asked: before }));
   };
-  return { asked: s.asked, kept: s.kept, ask, keep: (o) => set({ kept: { ...s.kept, [o.id]: !s.kept[o.id] } }) };
+  const me = spaces.BloggerProfile?.saved || ME;
+  // days already taken: the confirmed visit and every request on its way
+  const busy = (o) => [
+    ...(s.stage?.[1] === 'gone' ? [] : ['2026-12-24']),
+    ...OFFERS.filter((x) => s.asked[x.id] && x.id !== o.id).map((x) => x.iso),
+  ];
+  return {
+    match: (o) => fit(o, me, busy(o)),
+    asked: s.asked,
+    kept: s.kept,
+    ask,
+    keep: (o) => set({ kept: { ...s.kept, [o.id]: !s.kept[o.id] } }),
+  };
 }
 
 /** The one card an offer has, from the campaign builder to the blogger's list. */
-export function OfferCard({ offer: o, level: Title = 'h3', onOpen, asked, kept, onKeep }) {
+export function OfferCard({ offer: o, level: Title = 'h3', onOpen, asked, kept, onKeep, match }) {
   const { t } = useApp();
   return (
     <article className="offer">
@@ -27,6 +42,7 @@ export function OfferCard({ offer: o, level: Title = 'h3', onOpen, asked, kept, 
             <Icon name="save" />
           </button>
         )}
+        {match && <span className="fit">{t(fa(match.score) + '٪ جور')}</span>}
         {asked && <span className="stamp">{t('فرستاده شد')}</span>}
       </div>
       <Title className="offer-name">{t(o.name)}</Title>
@@ -52,7 +68,7 @@ export function OfferCard({ offer: o, level: Title = 'h3', onOpen, asked, kept, 
 }
 
 /** Everything a blogger should know before sending a request. */
-export function OfferSheet({ offer: o, asked, onAsk, onClose, children }) {
+export function OfferSheet({ offer: o, asked, onAsk, onClose, match, children }) {
   const { t } = useApp();
   const rows = [
     ['می‌گیری', o.give],
@@ -75,6 +91,19 @@ export function OfferSheet({ offer: o, asked, onAsk, onClose, children }) {
           </div>
         ))}
       </dl>
+      {match && (
+        <div className="why">
+          <strong>{t(fa(match.score) + '٪ با تو جور است')}</strong>
+          <ul>
+            {match.why.map((x) => (
+              <li key={x.text} className={x.ok ? 'ok' : undefined}>
+                <Icon name={x.ok ? 'tick' : 'close'} size={18} />
+                {t(x.text)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {children || (
         <>
           <p>

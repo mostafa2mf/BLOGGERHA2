@@ -9,7 +9,7 @@ const EMPTY = { find: '', kind: 'همه', city: 'همه شهرها', sort: 'نز
 export default function Explore() {
   const { t } = useApp();
   const [s, set] = useSpace('explore', EMPTY);
-  const { asked, kept, ask, keep } = useOffers();
+  const { asked, kept, ask, keep, match: score } = useOffers();
   const [open, setOpen] = useState(null);
   const q = s.find.trim();
   const list = OFFERS.filter(
@@ -19,7 +19,9 @@ export default function Explore() {
       (s.city === 'همه شهرها' || o.city === s.city || o.city === 'سراسری') &&
       (!s.only || kept[o.id]) &&
       (!q || match(o.name + ' ' + o.where, q)),
-  ).sort((a, b) => (s.sort === 'کم‌جاترین' ? a.left - b.left : a.iso.localeCompare(b.iso)));
+  ).sort((a, b) =>
+    s.sort === 'کم‌جاترین' ? a.left - b.left : s.sort === 'جورترین' ? score(b).score - score(a).score : a.iso.localeCompare(b.iso),
+  );
   const filtered = Object.keys(EMPTY).some((k) => k !== 'sort' && s[k] !== EMPTY[k]);
   return (
     <Shell id="Explore" sub={t('با ۴۸ هزار فالوور')} title={t(list.length ? fa(list.length) + ' فرصت با تو جور است' : 'چیزی پیدا نشد')}>
@@ -42,7 +44,7 @@ export default function Explore() {
         <label>
           <span>{t('ترتیب')}</span>
           <select id="sort" value={s.sort} onChange={(e) => set({ sort: e.target.value })}>
-            {['نزدیک‌ترین', 'کم‌جاترین'].map((x) => (
+            {['نزدیک‌ترین', 'جورترین', 'کم‌جاترین'].map((x) => (
               <option key={x} value={x}>
                 {t(x)}
               </option>
@@ -68,6 +70,7 @@ export default function Explore() {
             offer={o}
             asked={!!asked[o.id]}
             kept={!!kept[o.id]}
+            match={score(o)}
             onKeep={() => keep(o)}
             onOpen={() => setOpen(o)}
           />
@@ -83,7 +86,7 @@ export default function Explore() {
           )}
         </div>
       )}
-      {open && <OfferSheet offer={open} asked={!!asked[open.id]} onAsk={ask} onClose={() => setOpen(null)} />}
+      {open && <OfferSheet offer={open} match={score(open)} asked={!!asked[open.id]} onAsk={ask} onClose={() => setOpen(null)} />}
     </Shell>
   );
 }
