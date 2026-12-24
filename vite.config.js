@@ -8,11 +8,30 @@ export default defineConfig(({ mode }) => ({
   // the single file has no files beside it, so it keeps only the inline icon
   plugins: [
     react(),
+    {
+      // the Persian font starts loading with the page, and shared links get a full picture address
+      name: 'head',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html, { bundle }) {
+          if (mode === 'single' || !bundle) return html;
+          const font = Object.keys(bundle).find((f) => /vazirmatn-arabic-wght.*woff2$/.test(f));
+          const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+          return html
+            .replace('<title>', `<link rel="preload" href="/${font}" as="font" type="font/woff2" crossorigin>\n<title>`)
+            .replace('content="/share.jpg"', `content="${host ? 'https://' + host : ''}/share.jpg"`);
+        },
+      },
+    },
     ...(mode === 'single'
       ? [
           {
             name: 'no-side-files',
-            transformIndexHtml: (html) => html.replace(/<link rel="(?:icon" sizes|apple-touch-icon|manifest)[^>]*>\n/g, ''),
+            transformIndexHtml: (html) =>
+              html.replace(
+                /<link rel="(?:icon" sizes|apple-touch-icon|manifest)[^>]*>\n|<meta (?:property="og|name="twitter)[^>]*>\n|<script src="\/boot.js"><\/script>\n/g,
+                '',
+              ),
           },
           viteSingleFile(),
         ]

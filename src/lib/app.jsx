@@ -1,5 +1,5 @@
-import { Children, Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { fa, translate } from './text.js';
+import { Children, Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { fa, loadEnglish, translate } from './text.js';
 import { pulse } from './pulse.js';
 import { NAV } from './nav.js';
 import { art, twin } from './art.js';
@@ -25,6 +25,8 @@ const stored = () => {
 // The preview file remembers its sample state on this device. A real build starts clean and asks the server.
 const saved = __DEMO__ ? { ...stored(), ...window.claude?.hot?.data } : {};
 
+export const firstLang = saved.lang || 'fa';
+
 const LOOK = 'bloggerha-look';
 const savedLook = () => {
   try {
@@ -49,7 +51,8 @@ const parent = (path) => {
 
 /** Language, current path and one in-memory state space per role, so screens agree with each other. */
 export function AppProvider({ children }) {
-  const [lang, setLang] = useState(saved.lang || 'fa');
+  const [lang, showLang] = useState(firstLang);
+  const setLang = useCallback((next) => (next === 'en' ? loadEnglish().then(() => showLang(next)) : showLang(next)), []);
   const [path, setPath] = useState(readPath);
   const [spaces, setSpaces] = useState(saved.spaces || {});
   // Which panel this visitor is signed in to. The real check belongs on the server.
@@ -72,6 +75,20 @@ export function AppProvider({ children }) {
       /* the choice then lasts for this visit only */
     }
   }, [look]);
+  useEffect(() => {
+    document.documentElement.dataset.calm = calm;
+  }, [calm]);
+  // members may search with English names while reading Persian
+  useEffect(() => {
+    if (role) setTimeout(loadEnglish, 1500);
+  }, [role]);
+  // how far each page was scrolled, so Back returns to the same spot
+  const spots = useRef({});
+  const spot = useRef(null);
+  useLayoutEffect(() => {
+    if (spot.current) window.scrollTo(0, spot.current);
+    spot.current = null;
+  }, [path]);
   const trail = useRef([]);
   const here = useRef(path);
   // Open parts of a screen, such as a detail or a form step, close first when Back is pressed.
@@ -111,7 +128,9 @@ export function AppProvider({ children }) {
     setSpaces({});
     setRole(null);
   }, []);
-  const go = useCallback((to) => {
+  const go = useCallback((to, at) => {
+    spots.current[here.current] = window.scrollY;
+    spot.current = at || null;
     try {
       if (__HASH__) window.location.hash = toHash(to);
       else window.history.pushState(null, '', to);
@@ -133,7 +152,8 @@ export function AppProvider({ children }) {
     };
     const steps = trail.current;
     while (steps.length && (steps.at(-1) === here.current || !open(steps.at(-1)))) steps.pop();
-    return go(steps.at(-1) || parent(here.current));
+    const to = steps.at(-1) || parent(here.current);
+    return go(to, spots.current[to]);
   }, [go, role]);
   const t = useCallback((value) => translate(value, lang), [lang]);
   const value = useMemo(
@@ -160,7 +180,7 @@ export function AppProvider({ children }) {
       say,
       reset,
     }),
-    [lang, theme, device, look, calm, path, go, back, t, spaces, role, toast, say, reset],
+    [lang, setLang, theme, device, look, calm, path, go, back, t, spaces, role, toast, say, reset],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

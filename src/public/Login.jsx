@@ -79,13 +79,7 @@ export default function Login({ role, then }) {
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="off"
               />
-              <Password
-                label="رمز عبور"
-                value={pass}
-                onChange={(e) => setPass(e.target.value)}
-                autoComplete="off"
-                hint="پیش‌نمایش است. همین نمونه را بفرست و رمز واقعی ننویس."
-              />
+              <Password label="رمز عبور" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="off" />
             </>
           )}
           {error && (

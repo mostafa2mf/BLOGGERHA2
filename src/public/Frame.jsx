@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Back, Link, LangButton, Logo, ThemeButton, useApp } from '../lib/app.jsx';
+import { Back, Icon, Link, LangButton, Logo, ThemeButton, useApp } from '../lib/app.jsx';
 
 /** Header and footer of every public page. The admin entrance is deliberately not mentioned here. */
 export default function Frame({ title, children, plain }) {
@@ -41,6 +41,7 @@ export default function Frame({ title, children, plain }) {
         {plain && <Back />}
         {plain && __DEMO__ && (
           <p className="demo" role="note">
+            <Icon name="lock" />
             {t('نسخه نمایشی است. چیزی فرستاده نمی‌شود، پس اطلاعات و رمز واقعی ننویس.')}
           </p>
         )}

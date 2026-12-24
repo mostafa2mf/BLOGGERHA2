@@ -788,3 +788,137 @@
   color: var(--text-2);
   font-size: 14px;
 }
+
+.plain > .demo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: none;
+  margin: 12px 0 20px;
+}
+.demo svg {
+  flex: none;
+  color: var(--acc);
+}
+
+/* ticks in the site's own metal instead of the browser's grey box */
+.mark-box input,
+.agree input {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border: 2px solid var(--edge);
+  border-radius: 9px;
+  background: var(--field);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+:is(.mark-box, .agree) input::after {
+  content: '';
+  width: 7px;
+  height: 13px;
+  margin-top: -3px;
+  border: solid var(--acc-ink);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.2s;
+}
+:is(.mark-box, .agree) input:checked {
+  border-color: var(--acc);
+  background: var(--acc);
+}
+:is(.mark-box, .agree) input:checked::after {
+  transform: rotate(45deg);
+}
+@media (forced-colors: active) {
+  .mark-box input,
+  .agree input {
+    appearance: auto;
+  }
+}
+
+/* the glowing ribbon stays behind the title and leaves the text alone */
+.shell::before {
+  -webkit-mask-image: linear-gradient(#000 60px, transparent 250px);
+  mask-image: linear-gradient(#000 60px, transparent 250px);
+}
+
+/* a short, quiet arrival for every screen, and buttons that answer a touch */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-calm='true']) :is(.page > main, .plain) {
+    animation: arrive 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  :is(.cta, .ghost, .round, .chips button):active {
+    scale: 0.97;
+  }
+  :is(.cta, .ghost, .round, .chips button) {
+    transition:
+      scale 0.15s,
+      background-color 0.2s;
+  }
+}
+[data-calm='true'] .landing .cta::after {
+  animation: none;
+}
+.opening {
+  position: fixed;
+  inset: 45% 0 auto;
+  width: 38px;
+  height: 38px;
+  margin: auto;
+  border: 3px solid var(--line);
+  border-top-color: var(--acc);
+  border-radius: 50%;
+  opacity: 0;
+  animation:
+    spin 0.9s linear infinite,
+    show 0.2s 0.25s forwards;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes show {
+  to {
+    opacity: 1;
+  }
+}
+
+/* on phones the message box sits at the bottom, under the thumb */
+@media (max-width: 959px) {
+  .chat {
+    min-height: calc(100svh - 250px - env(safe-area-inset-bottom));
+  }
+  .chat .log {
+    flex: 1;
+  }
+}
+.bar .cta {
+  white-space: nowrap;
+}
+/* English names are longer: the two buttons go under them on phones */
+@media (max-width: 480px) {
+  [lang='en'] .queue > div > div {
+    flex-basis: calc(100% - 60px);
+  }
+  [lang='en'] .queue > div > button {
+    flex: 1;
+  }
+}
+[data-theme='dark'] .shell::before {
+  opacity: 0.62;
+}

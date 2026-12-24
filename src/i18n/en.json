@@ -595,7 +595,7 @@
  "با کدام نقش وارد می‌شوی؟": "Which role are you entering as?",
  "با کدام نقش وارد می‌شوی": "Which role are you entering as",
  "نام‌ها": "Names",
- "پنل من": "My panel",
+ "پنل من": "Panel",
  "ورود": "Sign in",
  "پیوندهای پایانی": "Footer links",
  "ثبت‌نام بلاگر": "Join as a blogger",
@@ -1089,5 +1089,7 @@
  "کارش سبک است": "Little content to make",
  "کارش متوسط است": "A fair amount of content",
  "کارش زیاد است": "A lot of content to make",
- "نسخه نمایشی است. چیزی فرستاده نمی‌شود، پس اطلاعات و رمز واقعی ننویس.": "This is a sample version. Nothing is sent, so do not enter real details or passwords."
+ "نسخه نمایشی است. چیزی فرستاده نمی‌شود، پس اطلاعات و رمز واقعی ننویس.": "This is a sample version. Nothing is sent, so do not enter real details or passwords.",
+ "در حال باز شدن": "Opening",
+ "پیش‌نمایش سایت بلاگرها": "Bloggerha preview"
 }

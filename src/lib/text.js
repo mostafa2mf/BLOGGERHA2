@@ -1,4 +1,10 @@
-import en from '../i18n/en.json';
+/** Persian to English phrases. Persian readers never download it up front; `loadEnglish` fills it. */
+export const en = {};
+let asked;
+export const loadEnglish = () => {
+  asked ??= import('../i18n/en.json').then((m) => Object.assign(en, m.default)).catch(() => (asked = undefined));
+  return asked;
+};
 
 const RUN = /[\u0600-\u06FF](?:[\u0600-\u06FF\u200c .:!+٪\-]*[\u0600-\u06FF])?/g;
 const toLatin = (s) => s.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٪/g, '%');

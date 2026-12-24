@@ -1,4 +1,4 @@
-import en from '../i18n/en.json';
+import { en } from './text.js';
 
 // The sample data lives on this day, so the preview reads the same whenever it is opened.
 export const TODAY = '2026-12-23';

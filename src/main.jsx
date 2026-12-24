@@ -8,5 +8,20 @@ import './styles/panel.css';
 import './styles/forms.css';
 import './styles/look.css';
 import App from './App.jsx';
+import { firstLang } from './lib/app.jsx';
+import { loadEnglish } from './lib/text.js';
 
-createRoot(document.getElementById('root')).render(<App />);
+// After a new release an open tab may ask for a file that is gone. One reload brings the new version.
+window.addEventListener('vite:preloadError', () => {
+  try {
+    if (Date.now() - (Number(window.sessionStorage.getItem('bloggerha-reload')) || 0) < 60000) return;
+    window.sessionStorage.setItem('bloggerha-reload', Date.now());
+    window.location.reload();
+  } catch {
+    /* the screen's own message with a retry button stays */
+  }
+});
+
+const start = () => createRoot(document.getElementById('root')).render(<App />);
+if (firstLang === 'en') loadEnglish().then(start);
+else start();

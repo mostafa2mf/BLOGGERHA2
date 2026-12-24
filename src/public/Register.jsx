@@ -222,7 +222,6 @@ export default function Register({ role }) {
                 value={pass}
                 onChange={(e) => setPass(e.target.value)}
                 error={tried && faults.pass}
-                hint={__DEMO__ ? 'این پیش‌نمایش است. رمز واقعی خودت را ننویس.' : undefined}
                 ok={passOk(pass)}
                 show={show}
                 onShow={setShow}
