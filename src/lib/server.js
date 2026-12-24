@@ -2,8 +2,8 @@
  * The link to the real server (Supabase project bloggerha-live). Only public values are here; the database's own rules
  * decide who may do what. The address and key are safe to publish, and a secret key must never be added to this file.
  */
-const HOME = 'https://ktlwqompeiefndufwovx.supabase.co';
-const KEY = 'sb_publishable_3pi74rRo5NUXxfVNDi7P_g_-wbx7YBw';
+export const HOME = 'https://ktlwqompeiefndufwovx.supabase.co';
+export const KEY = 'sb_publishable_3pi74rRo5NUXxfVNDi7P_g_-wbx7YBw';
 
 /** Open to everyone. Until then the owner can try it by opening any page once with ?live=1 (and ?live=0 to leave). */
 const OPEN = false;
@@ -27,20 +27,24 @@ if (asked === '0') shelf(FLAG, null);
 const fromMail = /[#&](access_token|error_code)=/.test(window.location.hash);
 export const live = !__HASH__ && (OPEN || shelf(FLAG) === '1' || asked === '1' || fromMail);
 
-let made;
-const auth = () =>
-  (made ??= import('@supabase/auth-js').then(
-    ({ AuthClient }) =>
-      new AuthClient({
-        url: HOME + '/auth/v1',
-        headers: { apikey: KEY },
-        storageKey: 'bloggerha-auth',
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        flowType: 'implicit',
-      }),
-  ));
+/** One sign-in store. Members and staff keep theirs apart. */
+export const store = (name) => {
+  let made;
+  return () =>
+    (made ??= import('@supabase/auth-js').then(
+      ({ AuthClient }) =>
+        new AuthClient({
+          url: HOME + '/auth/v1',
+          headers: { apikey: KEY },
+          storageKey: name,
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          flowType: 'implicit',
+        }),
+    ));
+};
+const auth = store('bloggerha-auth');
 
 const SAY = {
   invalid_credentials: 'ایمیل یا رمز درست نیست.',
@@ -50,11 +54,13 @@ const SAY = {
   over_request_rate_limit: 'تلاش‌ها زیاد شد. چند دقیقه صبر کن.',
   weak_password: 'این رمز راحت حدس زده می‌شود.',
   same_password: 'رمز تازه باید با رمز قبلی فرق کند.',
+  mfa_verification_failed: 'کد درست نیست یا وقتش گذشته.',
+  mfa_challenge_expired: 'کد درست نیست یا وقتش گذشته.',
   signup_disabled: 'ثبت‌نام فعلاً بسته است.',
   email_address_invalid: 'این ایمیل پذیرفته نمی‌شود.',
 };
 /** Every server answer becomes one plain Persian sentence. */
-const reason = (e) => {
+export const reason = (e) => {
   const text = e?.message || '';
   if (SAY[e?.code]) return SAY[e.code];
   if (/توسط ادمین تأیید نشده/.test(text)) return 'عضویتت هنوز تأیید نشده. نتیجه با ایمیل خبر داده می‌شود.';
@@ -64,9 +70,9 @@ const reason = (e) => {
   return 'سرور درخواست را نپذیرفت. اطلاعات را مرور کن و دوباره بفرست.';
 };
 /** Runs one request. Answers `{ data }` or `{ error }` with a sentence to show, and never throws. */
-const ask = async (fn) => {
+export const ask = async (fn, from = auth) => {
   try {
-    const { data, error } = await fn(await auth());
+    const { data, error } = await fn(await from());
     return error ? { error: reason(error), code: error.code } : { data };
   } catch (e) {
     return { error: reason(e) };

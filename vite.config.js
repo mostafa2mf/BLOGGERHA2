@@ -40,5 +40,9 @@ export default defineConfig(({ mode }) => ({
   publicDir: mode === 'single' ? false : 'public',
   // __DEMO__ keeps the "sample version" notices and the saved sample data. Set it to false once a real server is behind the forms.
   define: { __HASH__: JSON.stringify(mode === 'single'), __DEMO__: 'true' },
-  build: { outDir: mode === 'single' ? 'dist-single' : 'dist' },
+  build: {
+    outDir: mode === 'single' ? 'dist-single' : 'dist',
+    // the staff office is a page of its own: its code is not part of the members' site
+    ...(mode === 'single' ? {} : { rollupOptions: { input: ['index.html', 'admin.html'] } }),
+  },
 }));

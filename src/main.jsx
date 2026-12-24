@@ -7,7 +7,9 @@ import './styles/public.css';
 import './styles/panel.css';
 import './styles/forms.css';
 import './styles/look.css';
+import './styles/office.css';
 import App from './App.jsx';
+import site from './site.jsx';
 import { firstLang } from './lib/app.jsx';
 import { loadEnglish } from './lib/text.js';
 
@@ -22,6 +24,13 @@ window.addEventListener('vite:preloadError', () => {
   }
 });
 
-const start = () => createRoot(document.getElementById('root')).render(<App />);
-if (firstLang === 'en') loadEnglish().then(start);
-else start();
+// The members' site and the staff office are two separate pages. Only the one-file preview holds both.
+let map = site;
+const start = () => createRoot(document.getElementById('root')).render(<App map={map} />);
+const first = firstLang === 'en' ? loadEnglish() : Promise.resolve();
+if (__HASH__)
+  Promise.all([first, import('./office.jsx')]).then(([, office]) => {
+    map = { ...site, ...office.default };
+    start();
+  });
+else first.then(start);

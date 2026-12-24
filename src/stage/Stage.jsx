@@ -2,7 +2,11 @@ import { useEffect, useRef } from 'react';
 import { useApp } from '../lib/app.jsx';
 import { fa } from '../lib/text.js';
 
-const TINT = { blogger: { dark: '#e9bd6c', light: '#c99645' }, business: { dark: '#93d9ac', light: '#5aa87b' } };
+const TINT = {
+  blogger: { dark: '#e9bd6c', light: '#c99645' },
+  business: { dark: '#93d9ac', light: '#5aa87b' },
+  admin: { dark: '#e9bd6c', light: '#c99645' },
+};
 const SAY = {
   blogger: {
     hello: 'سلام نیلوفر',
@@ -18,6 +22,21 @@ const SAY = {
     big: '۴ از ۴',
     small: 'عکس رسید',
     part: 1,
+  },
+  admin: {
+    hello: 'سلام، مدیر',
+    head: 'شش تصمیم منتظر توست',
+    title: 'شام افتتاح شعبه دوم',
+    place: 'کمپین، کافه باغ انار',
+    list: [
+      ['پویا دانش', 'عضویت بلاگر'],
+      ['آترا', 'عضویت کسب‌وکار'],
+    ],
+    go: 'تأیید',
+    note: ['عضویت تأیید شد', 'پویا دانش'],
+    big: '۴ از ۶',
+    small: 'بررسی شد',
+    part: 4 / 6,
   },
   business: {
     hello: 'سلام، باغ انار',

@@ -41,12 +41,20 @@ const savedLook = () => {
 const shelf = ({ signup, ...rest }) =>
   signup && (signup.sent || signup.keep) ? { ...rest, signup: { ...signup, f: { ...signup.f, email: '', phone: '', person: '' } } } : rest;
 
+/** Which panel a path belongs to. The staff landing and sign-in are open pages. */
+export const areaOf = (path) => (/^\/admin(\/login)?\/?$/.test(path) ? undefined : path.match(/^\/(blogger|business|admin)(\/|$)/)?.[1]);
+/** The staff office is a page of its own, so moving between it and the site is a real page load. */
+const office = (path) => /^\/admin(\/|$)/.test(path);
+/** Set only while a real staff member is signed in: badges, allowed sections and sign-out come from the server. */
+export const Office = createContext(null);
+
 /** Where Back leads when there is no earlier page to return to. */
 const parent = (path) => {
   if (path === '/business/campaigns/new') return '/business/campaigns';
   const [, area, page] = path.split('/');
-  if (!page || path === '/admin/desk') return '/';
-  return { blogger: '/blogger', business: '/business', admin: '/admin/desk' }[area] || '/';
+  if (area === 'admin') return page === 'desk' || page === 'login' || !page ? '/admin' : '/admin/desk';
+  if (!page) return '/';
+  return { blogger: '/blogger', business: '/business' }[area] || '/';
 };
 
 /** Language, current path and one in-memory state space per role, so screens agree with each other. */
@@ -129,6 +137,10 @@ export function AppProvider({ children }) {
     setRole(null);
   }, []);
   const go = useCallback((to, at) => {
+    if (!__HASH__ && office(to) !== office(here.current)) {
+      window.location.assign(to);
+      return;
+    }
     spots.current[here.current] = window.scrollY;
     spot.current = at || null;
     try {
@@ -147,8 +159,9 @@ export function AppProvider({ children }) {
     const open = (p) => {
       // a sent form is not a place to return to
       if (here.current === '/membership-status' && p.startsWith('/register')) return false;
-      const area = p.match(/^\/(blogger|business|admin)(\/|$)/)?.[1];
-      return area ? area === role : !role || !/^\/(login|register|reset)/.test(p);
+      const area = areaOf(p);
+      if (office(p) !== office(here.current)) return false;
+      return area ? area === role || (area === 'admin' && p !== here.current) : !role || !/^\/(login|register|reset|admin\/login)/.test(p);
     };
     const steps = trail.current;
     while (steps.length && (steps.at(-1) === here.current || !open(steps.at(-1)))) steps.pop();
@@ -372,10 +385,12 @@ function Bell({ role }) {
 }
 
 export function useSignOut() {
-  const { go, setRole } = useApp();
+  const { go, role, setRole } = useApp();
+  const real = useContext(Office);
   return () => {
+    if (real) return real.leave();
     setRole(null);
-    go('/');
+    return go(role === 'admin' ? '/admin' : '/');
   };
 }
 
@@ -384,8 +399,9 @@ export function Shell({ id, sub, title, action, children }) {
   const { t, spaces } = useApp();
   const signOut = useSignOut();
   const role = Object.keys(NAV).find((r) => NAV[r].items.some((n) => n.id === id));
-  const { items } = NAV[role];
-  const { badges } = pulse(role, spaces);
+  const real = useContext(Office);
+  const items = real ? NAV[role].items.filter((n) => real.sections.includes(n.id)) : NAV[role].items;
+  const badges = real ? real.badges : pulse(role, spaces).badges;
   const main = useRef(null);
   useEffect(() => {
     document.title = `${title} | ${t('بلاگرها')}`;
@@ -427,7 +443,7 @@ export function Shell({ id, sub, title, action, children }) {
             {action}
             <ThemeButton />
             <LangButton />
-            <Bell role={role} />
+            {!real && <Bell role={role} />}
           </div>
         </header>
         <main ref={main} tabIndex={-1}>

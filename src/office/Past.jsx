@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'react';
+import { Shell, useApp, useBack } from '../lib/app.jsx';
+import { Chips, Pages, Reason, Search, State, useCalmText, useLoad, useWords } from './kit.jsx';
+import { act, leave, leaveAll, look } from './server.js';
+
+const ACTION = {
+  USER_ACTIVE: 'عضویت تأیید شد',
+  USER_REJECTED: 'عضویت رد شد',
+  USER_BLOCKED: 'عضو مسدود شد',
+  USER_DELETED: 'عضو حذف شد',
+  CAMPAIGN_ACTIVE: 'کمپین تأیید شد',
+  CAMPAIGN_REJECTED: 'کمپین رد شد',
+  CAMPAIGN_CHANGES: 'کمپین برای اصلاح برگشت',
+  CAMPAIGN_INACTIVE: 'کمپین متوقف شد',
+  CAMPAIGN_DELETED: 'کمپین حذف شد',
+  CAMPAIGN_SUBMIT: 'کمپین فرستاده شد',
+  REVIEW_APPROVED: 'ریویو تأیید شد',
+  REVIEW_REJECTED: 'ریویو رد شد',
+  REVIEW_CHANGES: 'ریویو برای اصلاح برگشت',
+  PROFILE_APPROVED: 'تغییر پروفایل تأیید شد',
+  PROFILE_REJECTED: 'تغییر پروفایل رد شد',
+  REGISTRATION_FIX_REQUESTED: 'اصلاح ثبت‌نام خواسته شد',
+  REGISTRATION_CORRECTED: 'عضو ثبت‌نامش را اصلاح کرد',
+  STAFF_UPDATE: 'دسترسی کارمند عوض شد',
+  CHAT_ARCHIVE: 'گفتگو بسته شد',
+  ADM_NOTE: 'یادداشت داخلی نوشته شد',
+  ADM_ASSIGN: 'مسئول گفتگو عوض شد',
+  ADM_RESTORE: 'مورد حذف‌شده برگشت',
+  ADM_INVITE: 'بلاگر دعوت شد',
+  INITIAL_ADMIN_SETUP: 'مدیر اصلی ساخته شد',
+};
+const back = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
+
+export default function Past() {
+  const { t, time, comma } = useWords();
+  const { say } = useApp();
+  const [days, setDays] = useState(30);
+  const [text, setText] = useState('');
+  const [page, setPage] = useState(0);
+  const [bring, setBring] = useState(null);
+  const search = useCalmText(text);
+  const log = useLoad(() => look('history', { from: back(days), to: back(-1), search, page }), [days, search, page].join());
+  const bin = useLoad(() => look('trash'), 'once');
+  useEffect(() => setPage(0), [days, search]);
+  useBack(!!bring, () => setBring(null));
+  const restore = async (reason) => {
+    const { error } = await act('adm_restore', { id: bring.id, reason });
+    say(error || 'برگشت. تا فعالش نکنی، بسته می‌ماند.');
+    if (error) return;
+    setBring(null);
+    bin.again();
+    log.again();
+  };
+  const name = (a) => {
+    const step = a.match(/^STATUS:\w+>(\w+)$/)?.[1];
+    return t(ACTION[a] || (step ? ACTION['USER_' + step] : '') || a);
+  };
+  return (
+    <Shell id="History" sub={t('فقط مدیر اصلی')} title={t('تاریخچه و بازیابی')}>
+      <div className="tools-row">
+        <Search label="جستجوی نام همکار" value={text} onChange={setText} />
+        <Chips
+          label="بازه"
+          options={[
+            [7, '۷ روز'],
+            [30, '۳۰ روز'],
+            [90, '۹۰ روز'],
+          ]}
+          value={days}
+          onPick={setDays}
+        />
+      </div>
+      <div className="two past">
+        <section className="mini">
+          <h2>{t('تصمیم‌ها')}</h2>
+          {log.data?.rows?.map((r) => (
+            <p key={r.id}>
+              <span>
+                {name(r.action)}
+                <small dir="auto">{[r.actor_name || t('سیستم'), r.reason].filter(Boolean).join(comma)}</small>
+              </span>
+              <small>{time(r.created_at)}</small>
+            </p>
+          ))}
+          <State from={log} empty={!log.data?.rows?.length && 'در این بازه چیزی ثبت نشده.'} />
+          <Pages page={page} more={log.data?.has_more} onGo={setPage} />
+        </section>
+        <div>
+          <section className="glass folder">
+            <h2>{t('سطل بازیابی')}</h2>
+            <p className="kind">{t('بازگرداندن، دعوت‌های لغوشده را دوباره فعال نمی‌کند.')}</p>
+            <div className="mini">
+              {bin.data?.rows?.map((r) => (
+                <p key={r.id}>
+                  <span dir="auto">
+                    {r.title}
+                    <small>
+                      {t(r.kind === 'user' ? 'عضو' : 'کمپین')}
+                      {comma}
+                      {time(r.created_at)}
+                    </small>
+                  </span>
+                  <button type="button" className="ghost" onClick={() => setBring(r)}>
+                    {t('برگرداندن')}
+                  </button>
+                </p>
+              ))}
+            </div>
+            <State from={bin} empty={!bin.data?.rows?.length && 'سطل خالی است.'} />
+            {bring && (
+              <Reason
+                title="دلیل برگرداندن چیست؟"
+                quick={['اشتباهی حذف شد', 'درخواست خود عضو']}
+                action="برگرداندن"
+                onSend={restore}
+                onClose={() => setBring(null)}
+              />
+            )}
+          </section>
+          <section className="mini safe">
+            <h2>{t('امنیت مدیر')}</h2>
+            <p>{t('ورود دومرحله‌ای همیشه روشن است و بعد از ۳۰ دقیقه بی‌کاری، خودکار خارج می‌شوی.')}</p>
+            <div className="acts">
+              <button type="button" className="ghost" onClick={leave}>
+                {t('خروج از حساب')}
+              </button>
+              <button type="button" className="ghost no" onClick={leaveAll}>
+                {t('خروج از همه دستگاه‌ها')}
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </Shell>
+  );
+}
