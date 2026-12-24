@@ -4,7 +4,7 @@ import { fa } from '../lib/text.js';
 import { Switch } from '../parts/Profile.jsx';
 import Frame from './Frame.jsx';
 import Field, { Password } from './Field.jsx';
-import { RULES, betterMail, latin, mailOk, makePassword, passOk, showPhone, strength, toPage, toPhone } from './check.js';
+import { RULES, betterMail, latin, mailOk, makePassword, pageOk, passOk, showPhone, strength, toPage, toPhone, weakness } from './check.js';
 
 export const EMPTY = { person: '', name: '', phone: '', email: '', page: '', fans: '', city: '', other: false, kind: '', addr: '' };
 const CITIES = ['تهران', 'مشهد', 'اصفهان', 'شیراز', 'تبریز', 'کرج', 'قم', 'اهواز', 'رشت', 'ساری', 'کرمان', 'یزد', 'کیش', 'قشم', 'شهر دیگر'];
@@ -25,7 +25,7 @@ const KINDS = {
 const POWER = ['', 'ضعیف', 'متوسط', 'قابل قبول', 'قوی'];
 
 /** Every fault of every step, keyed by field. An empty object means the step can be left. */
-function check(role, step, f, pass, again, agree) {
+function check(role, step, f, pass, again, agree, easy) {
   const e = {};
   const blogger = role === 'blogger';
   if (step === 0) {
@@ -34,13 +34,14 @@ function check(role, step, f, pass, again, agree) {
     if (!/^9\d{9}$/.test(f.phone)) e.phone = 'شماره کامل نیست، مثلاً ۰۹۱۲۳۴۵۶۷۸۹';
     if (!mailOk(f.email)) e.email = 'ایمیل کامل نیست، مثلاً name@example.com';
     if (!passOk(pass)) e.pass = 'رمز هنوز هر سه شرط پایین را ندارد.';
+    else if (easy) e.pass = easy;
     if (!again || again !== pass) e.again = 'با رمز بالا یکی نیست.';
   }
   if (step === 1) {
     if (!blogger && f.name.trim().length < 2) e.name = 'نام مجموعه را بنویسید.';
     if (!f.kind) e.kind = 'یک دسته انتخاب کن.';
     if (!f.city.trim()) e.city = f.other ? 'نام شهر را بنویس.' : 'شهر را انتخاب کن.';
-    if (!/^[\w.]{2,30}$/.test(f.page)) e.page = 'شناسه یا لینک صفحه را بنویس.';
+    if (!pageOk(f.page)) e.page = 'شناسه یا لینک صفحه را بنویس.';
     if (blogger && !(Number(f.fans) > 0)) e.fans = 'تعداد فالوور را با عدد بنویس.';
     if (!blogger && !f.addr.trim()) e.addr = 'نشانی را بنویسید.';
   }
@@ -49,7 +50,7 @@ function check(role, step, f, pass, again, agree) {
 }
 
 export default function Register({ role }) {
-  const { t, go, lang } = useApp();
+  const { t, go, lang, say } = useApp();
   const blogger = role === 'blogger';
   const [s, set] = useSpace('signup', { step: 0, f: EMPTY, keep: false, sent: false, mailed: false });
   // Passwords never enter the shared state, the summary or a saved snapshot.
@@ -70,7 +71,8 @@ export default function Register({ role }) {
     ? old
     : { ...EMPTY, [blogger ? 'name' : 'person']: human, phone: old.phone, email: old.email, city: old.city, other: old.other };
   const step = pass && same ? s.step : 0;
-  const faults = check(role, step, f, pass, again, agree);
+  const easy = weakness(pass, [f.name, f.person, f.email, f.phone, f.page]);
+  const faults = check(role, step, f, pass, again, agree, easy);
   const write = (patch) => set({ role, step, f: { ...f, ...patch } });
   /** What every plain field needs: value, cleaned change, an error once left or sent, a tick when right. */
   const bind = (k, clean = (x) => x) => ({
@@ -85,6 +87,14 @@ export default function Register({ role }) {
     if (tried) form.current?.querySelector('[aria-invalid="true"]')?.focus();
     // only when the person presses the button
   }, [tried]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // closing the tab halfway asks first, because the password is never kept
+  useEffect(() => {
+    if (!pass) return undefined;
+    const ask = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [pass]);
 
   const move = (to) => {
     setTried(false);
@@ -115,7 +125,7 @@ export default function Register({ role }) {
   const count = Number(f.fans).toLocaleString('en');
   const fans = f.fans ? (lang === 'fa' ? fa(count).replace(/,/g, '٬') : count) : '';
   const mail = betterMail(f.email);
-  const level = strength(pass);
+  const level = easy ? Math.min(1, strength(pass)) : strength(pass);
   const review = [
     [
       0,
@@ -180,6 +190,7 @@ export default function Register({ role }) {
                 label={blogger ? 'نام و نام خانوادگی' : 'نام و نام خانوادگی مدیر'}
                 icon="user"
                 autoComplete="name"
+                maxLength={60}
                 enterKeyHint="next"
                 {...bind(blogger ? 'name' : 'person')}
               />
@@ -221,8 +232,8 @@ export default function Register({ role }) {
                 label="رمز عبور"
                 value={pass}
                 onChange={(e) => setPass(e.target.value)}
-                error={tried && faults.pass}
-                ok={passOk(pass)}
+                error={(tried && faults.pass) || (passOk(pass) && easy)}
+                ok={passOk(pass) && !easy}
                 show={show}
                 onShow={setShow}
                 autoComplete="new-password"
@@ -256,6 +267,20 @@ export default function Register({ role }) {
                     >
                       {t('یک رمز قوی برایم بساز')}
                     </button>
+                    {show && passOk(pass) && (
+                      <button
+                        type="button"
+                        className="fix copy"
+                        onClick={() =>
+                          navigator.clipboard?.writeText(pass).then(
+                            () => say('رمز کپی شد. آن را در جای امنی نگه دار.'),
+                            () => say('کپی نشد. رمز را خودت یادداشت کن.'),
+                          )
+                        }
+                      >
+                        {t('کپی رمز')}
+                      </button>
+                    )}
                   </div>
                 }
               />
@@ -276,7 +301,9 @@ export default function Register({ role }) {
 
           {step === 1 && (
             <>
-              {!blogger && <Field label="نام مجموعه" icon="shop" autoComplete="organization" enterKeyHint="next" {...bind('name')} />}
+              {!blogger && (
+                <Field label="نام مجموعه" icon="shop" autoComplete="organization" maxLength={60} enterKeyHint="next" {...bind('name')} />
+              )}
               <fieldset className="kinds">
                 <legend>{t(blogger ? 'بیشتر درباره چه می‌سازی؟' : 'نوع مجموعه')}</legend>
                 <div>
@@ -333,7 +360,7 @@ export default function Register({ role }) {
                   {...bind('fans', (x) => latin(x).replace(/\D/g, '').replace(/^0+/, '').slice(0, 9))}
                 />
               ) : (
-                <Field label="نشانی مجموعه" icon="home" autoComplete="street-address" enterKeyHint="go" {...bind('addr')} />
+                <Field label="نشانی مجموعه" icon="home" autoComplete="street-address" maxLength={160} enterKeyHint="go" {...bind('addr')} />
               )}
               <div className="remember">
                 <Switch on={s.keep} onFlip={() => set({ role, f, step, keep: !s.keep })}>

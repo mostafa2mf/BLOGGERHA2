@@ -445,3 +445,60 @@
     padding-inline: 12px;
   }
 }
+
+/* six boxes for the email code, drawn under one real input */
+.mail-code {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.six {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 380px;
+}
+.six i {
+  display: grid;
+  place-items: center;
+  height: 60px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--field);
+  font-style: normal;
+  font-size: 26px;
+  font-weight: 700;
+}
+.six input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+}
+.six input:focus ~ .now {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px var(--acc);
+}
+.six[data-bad='true'] i {
+  border-color: var(--danger);
+}
+.mail-code p {
+  margin: 0;
+  font-size: 14px;
+}
+.ways-2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+.fix:disabled {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.fix.copy {
+  margin-inline-start: 22px;
+}

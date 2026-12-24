@@ -65,6 +65,7 @@ export default function Stage({ side, words, boxed }) {
       try {
         renderer = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
       } catch {
+        el.classList.add('flat');
         return;
       }
       undo.push(() => renderer.dispose());

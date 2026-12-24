@@ -922,3 +922,16 @@
 [data-theme='dark'] .shell::before {
   opacity: 0.62;
 }
+/* a device without 3D still gets the phone, as a picture */
+.stage.flat {
+  background-image: url('../assets/phone-dark.jpg');
+  background-position: 50% 0;
+}
+[data-theme='light'] .stage.flat {
+  background-image: url('../assets/phone-light.jpg');
+}
+@media (min-aspect-ratio: 11/10) {
+  .stage.flat:not(.boxed) {
+    background-image: var(--room);
+  }
+}

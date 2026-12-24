@@ -15,9 +15,13 @@ export const toPage = (s) =>
     .trim()
     .replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '')
     .replace(/^@/, '')
-    .replace(/[/?].*$/, '');
+    .replace(/[/?#].*$/, '')
+    .toLowerCase();
 
-export const mailOk = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
+export const mailOk = (s) => s.length <= 254 && /^[a-z0-9._%+-]+@([a-z0-9-]+\.)+[a-z]{2,}$/i.test(s.trim()) && !s.includes('..');
+/** Instagram's own rules for a page name. Links to a post or a story are not a page. */
+export const pageOk = (s) =>
+  /^(?!\.)(?!.*\.\.)[a-z0-9._]{2,30}(?<!\.)$/i.test(s) && !/^(p|reel|reels|tv|explore|stories|accounts|direct)$/i.test(s);
 const TYPOS = {
   'gmial.com': 'gmail.com',
   'gmai.com': 'gmail.com',
@@ -42,6 +46,22 @@ export const RULES = [
   ['حروف کوچک و بزرگ انگلیسی', (p) => /[a-z]/.test(p) && /[A-Z]/.test(p)],
   ['حداقل یک عدد', (p) => /[0-9۰-۹]/.test(p)],
 ];
+const COMMON =
+  /pass?word|qwerty|asdfgh|zxcvbn|abc123|abcdef|letmein|welcome|iloveyou|bloggerha|instagram|1234|4321|1111|0000|1400|1360|1370|1380/;
+/** Plain words for why a password is easy to guess, or an empty string. `own` holds the person's name, email, phone and page. */
+export const weakness = (p, own = []) => {
+  const low = latin(p).toLowerCase();
+  if (!low) return '';
+  if (own.some((x) => mine(x).some((part) => low.includes(part)))) return 'نام، ایمیل یا شماره‌ات را در رمز نگذار.';
+  if (COMMON.test(low) || /(.)\1{3}/.test(low) || new Set(low).size < 6) return 'این رمز راحت حدس زده می‌شود.';
+  return '';
+};
+const mine = (x = '') =>
+  x
+    .split('@')[0]
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((part) => part.length > 3);
 export const passOk = (p) => RULES.every(([, ok]) => ok(p));
 /** 0 to 4: one for each rule, one more for length and variety. */
 export const strength = (p) =>

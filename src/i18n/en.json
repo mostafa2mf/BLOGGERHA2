@@ -1091,5 +1091,22 @@
  "کارش زیاد است": "A lot of content to make",
  "نسخه نمایشی است. چیزی فرستاده نمی‌شود، پس اطلاعات و رمز واقعی ننویس.": "This is a sample version. Nothing is sent, so do not enter real details or passwords.",
  "در حال باز شدن": "Opening",
- "پیش‌نمایش سایت بلاگرها": "Bloggerha preview"
+ "پیش‌نمایش سایت بلاگرها": "Bloggerha preview",
+ "نام، ایمیل یا شماره‌ات را در رمز نگذار.": "Leave your name, email and phone number out of the password.",
+ "این رمز راحت حدس زده می‌شود.": "This password is easy to guess.",
+ "رمز کپی شد. آن را در جای امنی نگه دار.": "Password copied. Keep it somewhere safe.",
+ "کپی نشد. رمز را خودت یادداشت کن.": "Could not copy. Please write the password down.",
+ "کپی رمز": "Copy password",
+ "هر شش رقم را بنویس.": "Enter all six digits.",
+ "کد درست نیست. دوباره نگاه کن.": "That code is not right. Check it again.",
+ "چند بار اشتباه شد. یک کد تازه بگیر.": "Too many wrong tries. Ask for a new code.",
+ "کد تازه فرستاده شد.": "A new code was sent.",
+ "کد شش‌رقمی ایمیل": "Six-digit email code",
+ "کد تا ۱۰ دقیقه کار می‌کند. پوشه هرزنامه را هم ببین.": "The code works for 10 minutes. Check your spam folder too.",
+ "در نسخه نمایشی ایمیلی نمی‌آید. هر شش رقمی را بزن.": "No email arrives in this sample version. Type any six digits.",
+ "ثانیه تا کد تازه": "seconds until a new code",
+ "کد تازه بفرست": "Send a new code",
+ "ایمیل را عوض کن": "Change email",
+ "کد تأیید به این نشانی می‌رود:": "The code goes to this address:",
+ "کد تأیید به ایمیلی که نوشتی می‌رود.": "The code goes to the email you entered."
 }

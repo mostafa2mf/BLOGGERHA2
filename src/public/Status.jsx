@@ -1,5 +1,6 @@
 import { Link, useApp, useSpace } from '../lib/app.jsx';
 import Frame from './Frame.jsx';
+import MailCode from './MailCode.jsx';
 import { EMPTY } from './Register.jsx';
 
 export default function Status() {
@@ -63,16 +64,13 @@ export default function Status() {
           )}
           {state === 'mail' && (
             <>
-              <p>{t(s.f.email ? 'لینک تأیید به این نشانی می‌رود:' : 'لینک تأیید به ایمیلی که نوشتی می‌رود.')}</p>
+              <p>{t(s.f.email ? 'کد تأیید به این نشانی می‌رود:' : 'کد تأیید به ایمیلی که نوشتی می‌رود.')}</p>
               {s.f.email && (
                 <p className="big" dir="ltr">
                   {s.f.email}
                 </p>
               )}
-              <p>{t('این پیش‌نمایش ایمیل واقعی نمی‌فرستد. با دکمه پایین، باز شدن لینک را شبیه‌سازی کن.')}</p>
-              <button type="button" className="cta dark" onClick={() => set({ mailed: true })}>
-                {t('شبیه‌سازی تأیید ایمیل')}
-              </button>
+              <MailCode onDone={() => set({ mailed: true })} onChange={again} />
             </>
           )}
           {state === 'wait' && (
