@@ -103,6 +103,18 @@ export default function Sprite() {
         <symbol id="close" viewBox="0 0 24 24">
           <path d="M6 6l12 12M18 6L6 18" />
         </symbol>
+        <symbol id="mic" viewBox="0 0 24 24">
+          <path d="M12 3.500a3 3 0 0 1 3 3V12a3 3 0 0 1-6 0V6.500a3 3 0 0 1 3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" />
+        </symbol>
+        <symbol id="play" viewBox="0 0 24 24">
+          <path d="M8 5.500v13l10.500-6.500z" fill="currentColor" />
+        </symbol>
+        <symbol id="pause" viewBox="0 0 24 24">
+          <path d="M8.500 6v12M15.500 6v12" strokeWidth="3" />
+        </symbol>
+        <symbol id="chain" viewBox="0 0 24 24">
+          <path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1" />
+        </symbol>
       </defs>
     </svg>
   );

@@ -3,6 +3,7 @@ import { AppProvider, areaOf, Guard, Notices, useApp } from './lib/app.jsx';
 import Sprite from './lib/Sprite.jsx';
 import Login from './public/Login.jsx';
 import NotFound from './screens/NotFound.jsx';
+import { useMember } from './member/server.js';
 
 const PANELS = {};
 const ready = {};
@@ -23,8 +24,14 @@ export const panels = (list) => {
   };
 };
 
+function Opening() {
+  const { t } = useApp();
+  return <div className="opening" role="status" aria-label={t('در حال باز شدن')} />;
+}
+
 function Routes({ map }) {
   const { path, role, t } = useApp();
+  const member = useMember();
   const first = useRef(true);
   useEffect(() => {
     if (first.current) first.current = false;
@@ -38,11 +45,15 @@ function Routes({ map }) {
   const clean = path.replace(/\/+$/, '') || '/';
   const area = areaOf(clean);
   // Members are sent to their own sign-in. The staff area looks after itself.
-  if (area && area !== 'admin' && area !== role && map[clean]) return <Login key={area} role={area} then={clean} />;
-  const Screen = map[clean] || NotFound;
+  const own = member.state === 'in' && member.me.role.toLowerCase();
+  if (area && area !== 'admin' && map[clean]) {
+    if (member.state === 'load') return <Opening />;
+    if (own ? own !== area : area !== role) return <Login key={area} role={area} then={clean} />;
+  }
+  const Screen = (own && map['live:' + clean]) || map[clean] || NotFound;
   return (
     <Guard key={clean} t={t}>
-      <Suspense fallback={<div className="opening" role="status" aria-label={t('در حال باز شدن')} />}>
+      <Suspense fallback={<Opening />}>
         <Screen />
       </Suspense>
     </Guard>

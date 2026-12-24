@@ -1,4 +1,5 @@
 import { art } from '../lib/art.js';
+import { NAMES, addLetter, lettersOf, readLetters } from '../lib/letters.js';
 
 /**
  * A stand-in for the server, so the sample dashboard is the real one with invented people. It answers the same
@@ -39,6 +40,85 @@ const campaign = (id, title, business_name, hours, ahead, more = {}) => ({
   reserved: 0,
   ...more,
 });
+
+/** The sample members' talks, as rows of the inbox. */
+const talks = () =>
+  Object.keys(NAMES).map((u) => {
+    const list = lettersOf(u);
+    const last = list.at(-1);
+    const from = list.findLastIndex((m) => m.sender_id !== u) + 1;
+    return {
+      id: 'c-' + u,
+      user_id: u,
+      name: NAMES[u],
+      kind: u === 'nilou' ? 'BLOGGER' : 'BUSINESS',
+      ...db.talks[u],
+      status: last?.sender_id === u && db.talks[u].shut !== last.id ? 'OPEN' : db.talks[u].status,
+      needs_reply_since: last?.sender_id === u ? list[from].created_at : null,
+    };
+  });
+const inbox = () =>
+  [...db.chats, ...talks()].sort((a, b) => (a.needs_reply_since || '9' + a.id).localeCompare(b.needs_reply_since || '9' + b.id));
+
+const DAYS = '\n\nجزئیات برنامه:\n';
+const visit = (id, blogger, title, place, status, ahead, more = {}) => ({
+  id,
+  status,
+  blogger: { id: blogger, name: blogger === 'kian' ? 'کیان مهرجو' : blogger === 'mani' ? 'مانی آذر' : 'نیلوفر رستگار', images: [] },
+  campaign: { ...campaign('c' + id, title, place, 200, ahead), requirements: 'نام مجموعه در محتوا تگ شود.' + DAYS },
+  content_plan: { stories: 2, posts: 1, reels: 0, days: 7 },
+  created_at: at(5),
+  due_at: at(-ahead - 168),
+  confirm_by: at(-20),
+  cancellation_reason: '',
+  deliveries: [],
+  cases: [],
+  review: null,
+  events: [{ id: id + 'e', event: 'INVITE_REQUESTED', reason: '', created_at: at(30) }],
+  ...more,
+});
+const link = (id, kind, n, status) => ({ id, kind, item_number: n, status, url: 'https://www.instagram.com/p/sample/', reason: '' });
+const sampleVisits = () => [
+  visit('i1', 'mani', 'تجربه منوی زمستانی', 'کافه باغ انار', 'REQUESTED', 60),
+  visit('i2', 'kian', 'شام ایرانی نارون', 'رستوران نارون', 'REQUESTED', 90),
+  visit('i3', 'nilou', 'تجربه منوی زمستانی', 'کافه باغ انار', 'CONFIRMED', -0.5),
+  visit('i4', 'nilou', 'عصرانه پاییزی', 'کافه باغ انار', 'ATTENDED', -70, {
+    deliveries: [link('d1', 'stories', 1, 'APPROVED'), link('d2', 'stories', 2, 'PENDING')],
+    review: { id: 'rv', status: 'APPROVED', body: 'چای و شیرینی خانگی‌شان عالی بود.', rating: 5, images: ['tea', 'pastry', 'cafe', 'rose'], reason: '' },
+  }),
+  visit('i5', 'kian', 'شام ایرانی نارون', 'رستوران نارون', 'CANCELLED', -300, { cancellation_reason: 'رستوران بسته بود' }),
+];
+const sampleRecords = () => [
+  {
+    id: 'cs1',
+    kind: 'CASE',
+    status: 'OPEN',
+    campaign_title: 'عصرانه پاییزی',
+    owner_name: 'کافه باغ انار',
+    created_at: at(8),
+    data: { type: 'CONTENT', entries: [{ actor_id: 'anar', name: 'کافه باغ انار', body: 'در استوری دوم نام کافه تگ نشده است.', at: at(8) }] },
+  },
+  {
+    id: 'ch1',
+    kind: 'CHANGE',
+    status: 'PENDING',
+    campaign_title: 'شام ایرانی نارون',
+    owner_name: 'رستوران نارون',
+    created_at: at(3),
+    data: {
+      reason: 'سالن آن ساعت رزرو شد.',
+      before: { starts_at: at(-70), ends_at: at(-73), address: 'نیاوران، کوچه بهار', requirements: 'یک پست' },
+      proposal: { starts_at: at(-70.5), ends_at: at(-73.5), address: 'نیاوران، کوچه بهار', requirements: 'یک پست' },
+    },
+  },
+];
+const TODAY = (v) => v.status === 'CONFIRMED' && Math.abs(new Date(v.campaign.starts_at) - Date.now()) < 12 * HOUR;
+const FILTER = {
+  ALL: () => true,
+  TODAY,
+  DELIVERIES: (v) => v.deliveries.some((d) => d.status === 'PENDING'),
+  OVERDUE: (v) => v.status === 'ATTENDED' && new Date(v.due_at) < new Date(),
+};
 
 let db;
 export function begin() {
@@ -88,7 +168,6 @@ export function begin() {
     chats: [
       ['kian', 'کیان مهرجو', 'BLOGGER', 3, 'سلام، امتیاز آخرم اشتباه حساب شده. بررسی می‌کنید؟'],
       ['naroon', 'رستوران نارون', 'BUSINESS', 0.7, 'می‌خواهیم ساعت شام را به ۲۰:۳۰ تغییر بدهیم.'],
-      ['anar', 'کافه باغ انار', 'BUSINESS', null, 'ممنون، همین حالا اضافه می‌کنم.'],
     ].map(([user_id, name, kind, hours, body]) => ({
       id: 'c-' + user_id,
       user_id,
@@ -96,23 +175,14 @@ export function begin() {
       kind,
       status: 'OPEN',
       assigned_to: null,
-      needs_reply_since: hours && at(hours),
-      messages: [
-        { id: user_id + 1, conversation_id: 'c-' + user_id, sender_id: user_id, sender_name: name, body, created_at: at(hours || 26) },
-        ...(hours
-          ? []
-          : [
-              {
-                id: user_id + 2,
-                conversation_id: 'c-' + user_id,
-                sender_id: 'boss',
-                sender_name: 'مدیر اصلی',
-                body: 'عالی، منتظریم.',
-                created_at: at(25),
-              },
-            ]),
-      ],
+      needs_reply_since: at(hours),
+      messages: [{ id: user_id + 1, conversation_id: 'c-' + user_id, sender_id: user_id, sender_name: name, body, created_at: at(hours) }],
     })),
+    talks: Object.fromEntries(Object.keys(NAMES).map((u) => [u, { status: 'OPEN', assigned_to: null }])),
+    visits2: sampleVisits(),
+    records: sampleRecords(),
+    proofs: [{ member: 'kian', name: 'کیان مهرجو', url: ig('kian.sample'), code: 'BH-4C81D2A7E0', expires: at(-30) }],
+    appeals: [{ id: 'ap1', name: 'کیان مهرجو', body: 'روز قرار رستوران بسته بود، ولی به اسم من لغو ثبت شده.', collaborations: [{ id: 'i5', title: 'شام ایرانی نارون' }] }],
     notes: {},
     log: [
       ['USER_ACTIVE', 'بهراد نامی', '', 12],
@@ -225,7 +295,7 @@ function look({ mode, search = '', ...p }) {
     return rows(db.notes[p.id] || [], { collaborations: [{ id: 'k', status: 'ATTENDED', campaign: { title: 'تجربه منوی زمستانی' } }] });
   if (mode === 'support')
     return rows(
-      db.chats.filter((c) => c.name.includes(search) && (!p.status || c.status === p.status)),
+      inbox().filter((c) => c.name.includes(search) && (!p.status || c.status === p.status)),
       { staff: db.staff.map(({ id, name }) => ({ id, name })), notes: db.notes[p.id] || [] },
     );
   if (mode === 'analytics') return analytics(p.days);
@@ -245,13 +315,30 @@ export async function reply(action, p) {
     return {
       pending: queue().filter((c) => c.kind === 'user').length,
       cases: queue().length,
-      unanswered: db.chats.filter((c) => c.needs_reply_since).length,
+      unanswered: inbox().filter((c) => c.needs_reply_since).length,
       rows: queue().map((c) => ({ id: c.id, verified: true })),
     };
   if (action === 'data') return { users: [...db.people, ...db.staff].filter((x) => x.name.includes(p.search || '')) };
+  const user = Object.keys(NAMES).find((u) => 'c-' + u === p.id);
   const chat = db.chats.find((c) => c.id === p.id);
-  if (action === 'chat_get') return { messages: [...chat.messages] };
-  if (action === 'chat_read') return {};
+  if (action === 'chat_get') return { messages: user ? lettersOf(user) : [...chat.messages] };
+  if (action === 'chat_read') return user ? readLetters(user, 'boss') : {};
+  if (action === 'chat_start_v1') {
+    if (NAMES[p.member]) return 'c-' + p.member;
+    if (!db.chats.some((c) => c.user_id === p.member)) {
+      const x = db.people.find((q) => q.id === p.member);
+      db.chats.push({ id: 'c-' + x.id, user_id: x.id, name: x.name, kind: x.role, status: 'OPEN', assigned_to: null, needs_reply_since: null, messages: [] });
+    }
+    return 'c-' + p.member;
+  }
+  if (action === 'collaborations') {
+    const rows = db.visits2.filter((v) => (FILTER[p.filter] || ((x) => x.status === p.filter))(v) && (v.campaign.title + v.blogger.name).includes(p.search || ''));
+    return { total: rows.length, rows };
+  }
+  if (action === 'collaboration_detail') return { ...db.visits2.find((v) => v.id === p.id) };
+  if (action === 'operation_data') return { records: db.records };
+  if (action === 'proofs') return db.proofs;
+  if (action === 'action_query') return { rows: db.appeals };
   db.n += 1;
   const write = (name, reason = '') => db.log.push({ id: 'x' + db.n, action: name, reason, actor_name: 'مدیر اصلی', created_at: at(0) });
   const who = [...db.people, ...db.staff].find((x) => x.id === p.id);
@@ -265,22 +352,50 @@ export async function reply(action, p) {
     answer(p.id, 'CHANGES');
     if (who) Object.assign(who, { status: 'REJECTED', reason: p.reason });
     write('REGISTRATION_FIX_REQUESTED', p.reason);
-  } else if (action === 'chat_send') {
-    chat.messages.push({
-      id: 'm' + db.n,
-      conversation_id: chat.id,
-      sender_id: 'boss',
-      sender_name: 'مدیر اصلی',
-      body: p.body,
-      created_at: at(0),
-    });
-    chat.needs_reply_since = null;
+  } else if (action === 'letter') {
+    if (user) await addLetter(user, 'boss', p);
+    else {
+      const file = (blob) => (blob ? URL.createObjectURL(blob) : null);
+      chat.messages.push({
+        id: 'm' + db.n,
+        conversation_id: chat.id,
+        sender_id: 'boss',
+        sender_name: 'مدیر اصلی',
+        body: p.body,
+        image: file(p.image),
+        voice: file(p.voice),
+        voice_seconds: p.seconds,
+        created_at: at(0),
+      });
+      chat.needs_reply_since = null;
+    }
   } else if (action === 'chat_archive') {
-    chat.status = 'ARCHIVED';
+    Object.assign(user ? db.talks[user] : chat, { status: 'ARCHIVED', shut: user && lettersOf(user).at(-1)?.id });
     write('CHAT_ARCHIVE');
   } else if (action === 'adm_assign') {
-    chat.assigned_to = p.staff_id || null;
+    (user ? db.talks[user] : chat).assigned_to = p.staff_id || null;
     write('ADM_ASSIGN');
+  } else if (action === 'invite_update') {
+    const v = db.visits2.find((x) => x.id === p.id);
+    Object.assign(v, { status: p.status, cancellation_reason: p.reason || '' });
+    v.events = [...v.events, { id: 'e' + db.n, event: 'INVITE_' + p.status, reason: p.reason || '', created_at: at(0) }];
+    write('INVITE_' + p.status, p.reason);
+  } else if (action === 'delivery_decide') {
+    const v = db.visits2.find((x) => x.id === p.invite_id);
+    v.deliveries = v.deliveries.map((d) => (d.id === p.delivery_id ? { ...d, status: p.status, reason: p.reason || '' } : d));
+    write('DELIVERY_' + p.status, p.reason);
+  } else if (action === 'case_reply') {
+    const r = db.records.find((x) => x.id === p.id);
+    r.data = { ...r.data, entries: [...r.data.entries, { actor_id: 'boss', name: 'مدیر اصلی', body: p.body, at: at(0) }] };
+  } else if (['case_resolve', 'campaign_change_decide'].includes(action)) {
+    db.records = db.records.filter((x) => x.id !== p.id);
+    write(action.toUpperCase(), p.reason || p.resolution);
+  } else if (action === 'verify_proof') {
+    db.proofs = db.proofs.filter((x) => x.member !== p.id);
+    write('INSTAGRAM_BIO_CONFIRMED');
+  } else if (action === 'score_resolve') {
+    db.appeals = db.appeals.filter((x) => x.id !== p.id);
+    write('SCORE_RESOLVE', p.reason);
   } else if (action === 'adm_note') {
     (db.notes[p.id] ??= []).unshift({ id: 'n' + db.n, body: p.body, actor_name: 'مدیر اصلی', created_at: at(0) });
     write('ADM_NOTE');
@@ -295,4 +410,4 @@ export async function reply(action, p) {
   }
   return { ok: true };
 }
-export const pictureOf = (name) => art[name] || art.cafe;
+export const pictureOf = (name) => (/^(data|blob):/.test(name) ? name : art[name] || art.cafe);

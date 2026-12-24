@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon, Link, useApp, useWide } from '../lib/app.jsx';
 import { live, signIn } from '../lib/server.js';
+import { check } from '../member/server.js';
 import Stage from '../stage/Stage.jsx';
 import Frame from './Frame.jsx';
 import Field, { Password } from './Field.jsx';
@@ -8,7 +9,7 @@ import Field, { Password } from './Field.jsx';
 const HOME = { blogger: '/blogger', business: '/business' };
 const TITLE = { blogger: 'ورود بلاگر', business: 'ورود کسب‌وکار' };
 
-/** Preview only: opens the sample panel. The real form must call Supabase Auth and read the role on the server. */
+/** Signs a member in. The server knows the role. In the sample version it opens the sample panel. */
 export default function Login({ role, then }) {
   const { t, go, setRole } = useApp();
   const wide = useWide(821);
@@ -28,8 +29,13 @@ export default function Login({ role, then }) {
       setBusy(true);
       setError('');
       const { error: problem } = await signIn(email, pass);
+      const who = problem ? null : await check();
       setBusy(false);
-      return problem ? setError(problem) : go('/membership-status');
+      if (problem) return setError(problem);
+      if (who.state !== 'in') return go('/membership-status');
+      // everyone lands in their own panel, whichever form they used
+      const own = who.me.role.toLowerCase();
+      return go(own === role && then ? then : HOME[own]);
     }
     return sample();
   };

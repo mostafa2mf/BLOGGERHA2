@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useApp, useSpace } from '../lib/app.jsx';
-import { confirmMail, mailNow, member, resendMail, signOut } from '../lib/server.js';
+import { confirmMail, mailNow, memberStatus, resendMail } from '../lib/server.js';
+import { check, leave } from '../member/server.js';
 import Frame from './Frame.jsx';
 import MailCode from './MailCode.jsx';
 
@@ -25,7 +26,7 @@ export default function LiveStatus() {
   const [error, setError] = useState('');
   const mail = mailNow();
   const load = useCallback(async () => {
-    const answer = await member();
+    const answer = await memberStatus();
     setError(answer.error || '');
     setMe(answer.me ?? null);
   }, []);
@@ -73,7 +74,11 @@ export default function LiveStatus() {
               </p>
             )}
             {state === 'PENDING' && <p>{t('اطلاعاتت رسید. نتیجه همین‌جا و با ایمیل اعلام می‌شود و تا آن وقت کاری لازم نیست.')}</p>}
-            {state === 'ACTIVE' && <p>{t('خوش آمدی. پنل واقعی به‌زودی همین‌جا باز می‌شود.')}</p>}
+            {state === 'ACTIVE' && (
+              <button type="button" className="cta dark" onClick={async () => (await check()).state === 'in' && go('/' + role)}>
+                {t('ورود به پنل')}
+              </button>
+            )}
             {state === 'REJECTED' && <p dir="auto">{me.reason || t('این درخواست با شرایط عضویت جور نبود.')}</p>}
             {state === 'error' && (
               <>
@@ -101,7 +106,7 @@ export default function LiveStatus() {
                 type="button"
                 className="fix"
                 onClick={async () => {
-                  await signOut();
+                  await leave();
                   load();
                 }}
               >

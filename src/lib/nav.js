@@ -101,6 +101,12 @@ export const NAV = {
         to: '/admin/desk',
       },
       {
+        id: 'Visits',
+        icon: 'date',
+        label: 'همکاری‌ها',
+        to: '/admin/collaborations',
+      },
+      {
         id: 'Inbox',
         icon: 'chat',
         label: 'پیام‌ها',

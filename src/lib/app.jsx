@@ -45,7 +45,7 @@ const shelf = ({ signup, ...rest }) =>
 export const areaOf = (path) => (/^\/admin(\/login)?\/?$/.test(path) ? undefined : path.match(/^\/(blogger|business|admin)(\/|$)/)?.[1]);
 /** The staff office is a page of its own, so moving between it and the site is a real page load. */
 const office = (path) => /^\/admin(\/|$)/.test(path);
-/** Set only while a real staff member is signed in: badges, allowed sections and sign-out come from the server. */
+/** Set only while someone is really signed in: badges, allowed sections, files and sign-out come from the server. */
 export const Office = createContext(null);
 
 /** Where Back leads when there is no earlier page to return to. */
@@ -324,9 +324,10 @@ export function LangButton() {
 
 function Bell({ role }) {
   const { t, spaces, setSpaces } = useApp();
-  const { notes } = pulse(role, spaces);
+  const real = useContext(Office);
+  const notes = real ? real.notes : pulse(role, spaces).notes;
   const read = spaces.read || [];
-  const fresh = notes.filter((n) => !read.includes(role + n.id));
+  const fresh = notes.filter((n) => (real ? !n.read : !read.includes(role + n.id)));
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   useEffect(() => {
@@ -341,7 +342,8 @@ function Bell({ role }) {
       document.removeEventListener('keydown', close);
     };
   }, [open]);
-  const mark = (list) => setSpaces((all) => ({ ...all, read: [...new Set([...(all.read || []), ...list.map((n) => role + n.id)])] }));
+  const mark = (list) =>
+    real ? real.readNotes() : setSpaces((all) => ({ ...all, read: [...new Set([...(all.read || []), ...list.map((n) => role + n.id)])] }));
   return (
     <div className="bell" ref={box}>
       <button
@@ -388,6 +390,7 @@ export function useSignOut() {
   const { go, role, setRole } = useApp();
   const real = useContext(Office);
   return () => {
+    if (real?.notes) return real.leave().then(() => go('/'));
     if (real) return real.leave();
     setRole(null);
     return go(role === 'admin' ? '/admin' : '/');
@@ -400,7 +403,7 @@ export function Shell({ id, sub, title, action, children }) {
   const signOut = useSignOut();
   const role = Object.keys(NAV).find((r) => NAV[r].items.some((n) => n.id === id));
   const real = useContext(Office);
-  const items = real ? NAV[role].items.filter((n) => real.sections.includes(n.id)) : NAV[role].items;
+  const items = real?.sections ? NAV[role].items.filter((n) => real.sections.includes(n.id)) : NAV[role].items;
   const badges = real ? real.badges : pulse(role, spaces).badges;
   const main = useRef(null);
   useEffect(() => {
@@ -444,7 +447,7 @@ export function Shell({ id, sub, title, action, children }) {
             {real?.sample && <span className="tag">{t('نمونه')}</span>}
             <ThemeButton />
             <LangButton />
-            {!real && <Bell role={role} />}
+            {(!real || real.notes) && <Bell role={role} />}
           </div>
         </header>
         <main ref={main} tabIndex={-1}>

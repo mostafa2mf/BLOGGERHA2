@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { begin, pictureOf, reply } from './sample.js';
-import { HOME, KEY, ask, reason, store } from '../lib/server.js';
+import { ask, store } from '../lib/server.js';
+import { door, post } from '../lib/door.js';
 
 /** The staff office's own link to the server. The server checks role, permissions and the second step on every request. */
 const auth = store('bloggerha-office');
@@ -39,46 +40,27 @@ export const useBoss = () =>
     () => now,
   );
 
-const NEED = { Admin: 'approvals', Inbox: 'messages', Members: 'management', Stats: 'analytics' };
+const NEED = { Admin: 'approvals', Visits: 'approvals', Inbox: 'messages', Members: 'management', Stats: 'analytics' };
 export const sectionsOf = (me) => [
   ...Object.keys(NEED).filter((id) => me.role === 'ADMIN' || me.permissions?.includes(NEED[id])),
   ...(me.role === 'ADMIN' ? ['History'] : []),
 ];
 
-const headers = async () => {
-  const { data } = await call((a) => a.getSession());
-  const token = data?.session?.access_token;
-  return token && { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
-};
-const post = async (path, body) => {
-  if (now.sample) return { data: await reply(body.action || body.op || path.split('/').at(-1), body.payload || body.args || {}) };
-  try {
-    const head = await headers();
-    if (!head) {
-      if (now.state === 'in') tell({ state: 'out', me: null, note: 'نشستت تمام شد. دوباره وارد شو.' });
-      return { error: 'نشستت تمام شد. دوباره وارد شو.' };
-    }
-    const answer = await fetch(HOME + path, { method: 'POST', headers: head, body: JSON.stringify(body) });
-    const data = await answer.json().catch(() => null);
-    const said = data?.error || (!answer.ok && data?.message);
-    // the server's own Persian sentences are shown as they are
-    if (said) return { error: /[\u0600-\u06FF]/.test(said) ? said : reason({ status: answer.status || 400 }) };
-    return answer.ok ? { data } : { error: reason({ status: answer.status }) };
-  } catch (e) {
-    return { error: reason(e) };
-  }
-};
-/** Main door of the server: one action name and its details. */
-export const act = (action, payload = {}) => post('/rest/v1/rpc/bloggerha', { action, payload });
+const gate = door(
+  async () => {
+    const { data } = await call((a) => a.getSession());
+    return data?.session && { token: data.session.access_token, id: data.session.user.id };
+  },
+  (note) => now.state === 'in' && tell({ state: 'out', me: null, note }),
+);
+/** The sample answers the same requests as the server. */
+const sampled = async (name, args) => ({ data: await reply(args.action || args.op || name, args.payload || args.args || args) });
+export const run = (name, args = {}) => (now.sample ? sampled(name, args) : gate.run(name, args));
+export const act = (action, payload = {}) => run('bloggerha', { action, payload });
 export const look = (mode, more = {}) => act('adm_query', { mode, ...more });
-export const run = (name, args = {}) => post('/rest/v1/rpc/' + name, args);
-
-/** A picture's private address, good for five minutes. */
-export const picture = async (path) => {
-  if (now.sample) return pictureOf(path);
-  const { data } = await post('/storage/v1/object/sign/bloggerha/' + path.split('/').map(encodeURIComponent).join('/'), { expiresIn: 300 });
-  return data?.signedURL ? HOME + '/storage/v1' + data.signedURL : '';
-};
+export const picture = (path) => (now.sample ? pictureOf(path) : gate.picture(path));
+export const sound = (path) => gate.sound(path);
+export const write = (m) => (now.sample ? sampled('letter', { payload: m }) : post(gate, m));
 
 const out = async (note, scope = 'local') => {
   if (now.sample) {

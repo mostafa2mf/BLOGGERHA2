@@ -128,8 +128,18 @@ export const askReset = (email) =>
   ask((a) => a.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: window.location.origin + '/reset-password' }));
 export const newPassword = (password) => ask((a) => a.updateUser({ password }));
 
+/** The session behind a member's requests, or null. */
+export const member = {
+  seat: async () => {
+    const { data } = await ask((a) => a.getSession());
+    return data?.session ? { token: data.session.access_token, id: data.session.user.id } : null;
+  },
+};
+/** Nothing of the person stays on a shared device. */
+export const askLeave = () => shelf(MAIL, null);
+
 /** The signed-in member as the server knows them, or null. */
-export async function member() {
+export async function memberStatus() {
   const { data, error } = await ask((a) => a.getSession());
   if (error) return { error };
   const token = data?.session?.access_token;

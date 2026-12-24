@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Shell, Split, useApp, useBack } from '../lib/app.jsx';
 import Export from '../parts/Export.jsx';
 import { Switch } from '../parts/Profile.jsx';
-import { Memos } from './Chats.jsx';
+import { Memos, openTalk } from './Chats.jsx';
 import { Chips, Facts, Pages, Reason, Row, Search, Shots, State, useCalmText, useLoad, useWords } from './kit.jsx';
-import { act, look } from './server.js';
+import { act, look, run } from './server.js';
 
 const GROUP = [
   ['', 'همه'],
@@ -28,7 +28,7 @@ export { INVITE };
 
 export default function People({ me }) {
   const { t, n, day, comma } = useWords();
-  const { say } = useApp();
+  const { say, go: move } = useApp();
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
   const [text, setText] = useState('');
@@ -181,6 +181,21 @@ export default function People({ me }) {
             )}
             {!mode && (
               <div className="acts">
+                {member && cur.status === 'ACTIVE' && (boss || me.permissions?.includes('messages')) && (
+                  <button
+                    type="button"
+                    className="cta"
+                    disabled={busy}
+                    onClick={async () => {
+                      const { data, error } = await run('chat_start_v1', { member: id });
+                      if (error) return say(error);
+                      openTalk(data);
+                      return move('/admin/messages');
+                    }}
+                  >
+                    {t('پیام به عضو')}
+                  </button>
+                )}
                 {member && cur.status === 'ACTIVE' && (
                   <button type="button" className="ghost no" onClick={() => setMode('BLOCKED')}>
                     {t('مسدود کردن')}

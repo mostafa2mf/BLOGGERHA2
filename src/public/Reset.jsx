@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useApp } from '../lib/app.jsx';
 import Frame from './Frame.jsx';
-import { askReset, live, member, newPassword } from '../lib/server.js';
+import { askReset, live, memberStatus, newPassword } from '../lib/server.js';
 import { passOk, weakness } from './check.js';
 import Field, { Password } from './Field.jsx';
 
@@ -16,7 +16,7 @@ export default function Reset() {
   const [pass, setPass] = useState('');
   useEffect(() => {
     if (!live || !/type=recovery/.test(window.location.hash)) return;
-    member().then(({ me, error: problem }) =>
+    memberStatus().then(({ me, error: problem }) =>
       me ? setStep('new') : setError(problem || 'لینک کار نمی‌کند یا وقتش گذشته. یکی تازه بگیر.'),
     );
   }, []);

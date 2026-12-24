@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { Shell, Split, useApp } from '../lib/app.jsx';
-import { Chips, Pages, Row, Search, Shots, State, useCalmText, useLoad, useWords } from './kit.jsx';
-import { act, look } from './server.js';
+import { useContext, useEffect, useState } from 'react';
+import { Office, Shell, Split, useApp } from '../lib/app.jsx';
+import { Chips, Pages, Row, Search, State, useCalmText, useLoad, useWords } from './kit.jsx';
+import { act, look, write } from './server.js';
+import Talk from '../parts/Talk.jsx';
 
 const WHO = { BLOGGER: 'بلاگر', BUSINESS: 'کسب‌وکار', VISITOR: 'بازدیدکننده' };
 const QUICK = [
@@ -10,14 +11,18 @@ const QUICK = [
   'برای بررسی، لطفاً یک عکس از صفحه بفرست.',
 ];
 
+let wanted = null;
+/** The talk to show first when the inbox opens. */
+export const openTalk = (id) => (wanted = id);
+
 export default function Chats({ me }) {
   const { t, n, time, ago, comma } = useWords();
   const { say } = useApp();
   const [status, setStatus] = useState('OPEN');
   const [text, setText] = useState('');
   const [page, setPage] = useState(0);
-  const [open, setOpen] = useState(null);
-  const [draft, setDraft] = useState('');
+  const [open, setOpen] = useState(wanted);
+  const { sample } = useContext(Office);
   const [memo, setMemo] = useState('');
   const [busy, setBusy] = useState(false);
   const search = useCalmText(text);
@@ -27,23 +32,32 @@ export default function Chats({ me }) {
   const id = cur?.id;
   const talk = useLoad(async () => (id ? act('chat_get', { id }) : { data: null }), id || '');
   const side = useLoad(async () => (id ? look('support', { id }) : { data: null }), id || '');
-  const log = useRef(null);
+  useEffect(() => {
+    openTalk(null);
+  }, []);
   useEffect(() => setPage(0), [status, search]);
   useEffect(() => {
-    setDraft('');
     setMemo('');
-    if (id) act('chat_read', { id });
+    // keep this talk open when the list changes its order
+    if (id) setOpen(id);
   }, [id]);
   const messages = id && talk.data?.messages?.every((m) => m.conversation_id === id) ? talk.data.messages : [];
+  const unread = messages.some((m) => !m.read_at && m.sender_id === cur?.user_id);
   useEffect(() => {
-    log.current?.scrollTo(0, log.current.scrollHeight);
-  }, [messages.length, id]);
-  // new messages arrive while the talk is open
+    if (id && unread) act('chat_read', { id });
+  }, [id, unread, messages.length]);
+  // the open talk is live, and new talks join the list by themselves
   const { again } = talk;
+  const { again: listAgain } = list;
   useEffect(() => {
-    const timer = setInterval(() => !document.hidden && again(), 15000);
+    let turn = 0;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      again();
+      if ((turn += 1) % 3 === 0) listAgain();
+    }, 4000);
     return () => clearInterval(timer);
-  }, [again]);
+  }, [again, listAgain]);
 
   const go = async (action, payload, words, after) => {
     setBusy(true);
@@ -116,51 +130,24 @@ export default function Chats({ me }) {
                 </button>
               )}
             </div>
-            <div className="log office-log" role="log" aria-label={t('پیام‌ها')} tabIndex={0} ref={log}>
-              {messages.map((m) => (
-                <div key={m.id} className={m.sender_id === cur.user_id ? undefined : 'me'}>
-                  {m.image && <Shots paths={[m.image]} />}
-                  {m.body && <p dir="auto">{m.body}</p>}
-                  <small>
-                    {m.sender_name}
-                    {comma}
-                    {time(m.created_at)}
-                  </small>
-                </div>
-              ))}
-            </div>
-            <State from={talk} empty={!talk.busy && !messages.length && 'هنوز پیامی نیست.'} />
-            <div className="chips">
-              {QUICK.map((q) => (
-                <button key={q} type="button" onClick={() => setDraft(t(q))}>
-                  {t(q)}
-                </button>
-              ))}
-            </div>
-            <form
-              className="write"
-              onSubmit={(e) => {
-                e.preventDefault();
-                go('chat_send', { body: draft.trim() }, '', () => {
-                  setDraft('');
-                  talk.again();
-                  list.again();
-                });
+            <Talk
+              key={id}
+              tall
+              label="پاسخ"
+              me={sample ? 'sample' : me.id}
+              messages={messages}
+              mine={(m) => m.sender_id !== cur.user_id}
+              topics={QUICK.map((q) => [q, q])}
+              onSend={async (m) => {
+                const { error } = await write({ ...m, id });
+                if (error) return error;
+                await talk.again();
+                list.again();
+                return '';
               }}
             >
-              <textarea
-                rows={1}
-                maxLength={4000}
-                dir="auto"
-                aria-label={t('پاسخ')}
-                placeholder={t('پاسخت را بنویس')}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-              />
-              <button type="submit" className="cta" disabled={busy || !draft.trim()}>
-                {t('ارسال')}
-              </button>
-            </form>
+              <State from={talk} empty={!talk.busy && !messages.length && 'هنوز پیامی نیست.'} />
+            </Talk>
             <Memos
               notes={side.data?.notes}
               value={memo}

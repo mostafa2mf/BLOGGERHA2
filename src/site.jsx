@@ -10,6 +10,7 @@ import Terms from './public/Terms.jsx';
 const screen = panels({
   blogger: () => import('./screens/blogger.js'),
   business: () => import('./screens/business.js'),
+  live: () => import('./member/rooms.jsx'),
 });
 const Blogger = screen('blogger', 'Blogger');
 const Explore = screen('blogger', 'Explore');
@@ -42,4 +43,15 @@ export default {
   '/business/campaigns/new': NewCampaign,
   '/business/messages': BusinessChat,
   '/business/profile': BusinessProfile,
+  // the same addresses for a member who is really signed in
+  'live:/blogger': screen('live', 'BloggerHome'),
+  'live:/blogger/explore': screen('live', 'Explore'),
+  'live:/blogger/invites': screen('live', 'BloggerVisits'),
+  'live:/blogger/messages': screen('live', 'BloggerTalk'),
+  'live:/blogger/profile': screen('live', 'BloggerFile'),
+  'live:/business': screen('live', 'BusinessHome'),
+  'live:/business/campaigns': screen('live', 'Campaigns'),
+  'live:/business/campaigns/new': screen('live', 'NewCampaign'),
+  'live:/business/messages': screen('live', 'BusinessTalk'),
+  'live:/business/profile': screen('live', 'BusinessFile'),
 };

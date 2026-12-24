@@ -4,7 +4,7 @@ import Landing from './office/Landing.jsx';
 import Login from './office/Login.jsx';
 import NotFound from './screens/NotFound.jsx';
 import { connect } from './office/sample.js';
-import { check, leave, run, sectionsOf, useBoss } from './office/server.js';
+import { act, check, leave, picture, run, sectionsOf, sound, useBoss } from './office/server.js';
 
 // The rooms are not part of the members' site. The sample opens the same rooms with invented people.
 const real = (name) => lazy(() => import('./office/rooms.js').then((m) => ({ default: m[name] })));
@@ -56,13 +56,14 @@ function Signed({ boss, id, Real }) {
       signs.forEach((s) => window.removeEventListener(s, stay));
     };
   }, []);
-  const value = useMemo(() => ({ me: boss.me, sample: boss.sample, sections, badges, leave }), [boss, sections, badges]);
+  const value = useMemo(() => ({ me: boss.me, sample: boss.sample, sections, badges, leave, act, run, picture, sound }), [boss, sections, badges]);
   return (
     <Office.Provider value={value}>{sections.includes(id) ? <Real me={boss.me} /> : <Elsewhere first={sections[0]} />}</Office.Provider>
   );
 }
 const PATH = {
   Admin: '/admin/desk',
+  Visits: '/admin/collaborations',
   Inbox: '/admin/messages',
   Members: '/admin/management',
   Stats: '/admin/stats',

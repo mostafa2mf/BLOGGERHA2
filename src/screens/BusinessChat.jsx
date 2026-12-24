@@ -1,16 +1,11 @@
 import Chat from '../parts/Chat.jsx';
 
-const SEED = [
-  { me: true, text: 'سلام. کمپین شام افتتاح دو روز است در صف تأیید مانده.', time: 'امروز، ۹:۱۲' },
-  { me: false, text: 'سلام. شرایط انتشار محتوا در کمپین خالی است. لطفاً تعداد پست و استوری را بنویسید.', time: 'امروز، ۹:۴۰' },
-  { me: true, text: 'ممنون، همین حالا اضافه می‌کنم.', time: 'امروز، ۹:۴۴' },
-];
-const TOPICS = [
+export const TOPICS = [
   ['تأیید کمپین', 'سلام. درباره تأیید این کمپین سؤال دارم:'],
   ['بلاگر نیامد', 'سلام. این بلاگر سر قرار نیامد:'],
   ['تغییر تاریخ', 'سلام. می‌خواهیم تاریخ این کمپین عوض شود:'],
 ];
 
 export default function BusinessChat() {
-  return <Chat id="BusinessChat" title="یک بخش کمپین را کامل کنید" seed={SEED} topics={TOPICS} />;
+  return <Chat id="BusinessChat" user="anar" title="گفتگو با پشتیبانی" topics={TOPICS} />;
 }
