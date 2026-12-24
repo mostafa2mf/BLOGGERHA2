@@ -1295,5 +1295,10 @@
  "سلام، مدیر": "Hi, manager",
  "شش تصمیم منتظر توست": "Six decisions are waiting",
  "۴ از ۶": "4 of 6",
- "بررسی شد": "reviewed"
+ "بررسی شد": "reviewed",
+ "این لینک درست نیست. کل لینک داخل ایمیل را کپی کن.": "That link is not right. Copy the whole link from the email.",
+ "این لینک قبلاً باز شده یا وقتش گذشته. یکی تازه بگیر.": "This link was already opened or has expired. Get a new one.",
+ "لینک به ایمیلت رفت. اگر نیامد، پوشه هرزنامه را ببین.": "The link was sent to your email. If it does not arrive, check spam.",
+ "روی لینک داخل ایمیل نزن. انگشتت را رویش نگه دار، کپی کن و اینجا بچسبان.": "Do not tap the link in the email. Hold it, copy it and paste it here.",
+ "لینک داخل ایمیل": "Link from the email"
 }

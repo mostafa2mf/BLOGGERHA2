@@ -113,4 +113,23 @@ export async function confirmStep(factorId, code) {
 }
 export const askReset = (email) =>
   call((a) => a.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: window.location.origin + '/admin/login' }));
+/** Opens the emailed reset link when it was pasted here. Takes the link itself, or the address it led to. */
+export async function openLink(text) {
+  const all = new URLSearchParams(
+    text
+      .trim()
+      .replace(/^[^?#]*[?#]/, '')
+      .replace(/#/g, '&'),
+  );
+  const bad = 'این لینک درست نیست. کل لینک داخل ایمیل را کپی کن.';
+  let answer;
+  if (all.get('access_token') && all.get('refresh_token'))
+    answer = await call((a) => a.setSession({ access_token: all.get('access_token'), refresh_token: all.get('refresh_token') }));
+  else if (all.get('token') || all.get('token_hash'))
+    answer = await call((a) => a.verifyOtp({ token_hash: all.get('token_hash') || all.get('token'), type: 'recovery' }));
+  else return bad;
+  if (answer.error) return answer.code === 'otp_expired' ? 'این لینک قبلاً باز شده یا وقتش گذشته. یکی تازه بگیر.' : answer.error;
+  await check();
+  return now.state === 'out' ? now.note : '';
+}
 export const newPassword = (password) => call((a) => a.updateUser({ password }));

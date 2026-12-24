@@ -3,7 +3,7 @@ import { useApp, useBack } from '../lib/app.jsx';
 import { passOk, weakness, latin } from '../public/check.js';
 import Field, { Password } from '../public/Field.jsx';
 import OfficeFrame from './Frame.jsx';
-import { askReset, check, confirmStep, enter, leave, newPassword, secondStep, useBoss } from './server.js';
+import { askReset, check, confirmStep, enter, leave, newPassword, openLink, secondStep, useBoss } from './server.js';
 
 const digits = (x) => latin(x).replace(/\D/g, '').slice(0, 6);
 // opened from the "forgot password" email
@@ -19,6 +19,7 @@ export default function OfficeLogin({ then }) {
   const [step, setStep] = useState(null);
   const [forgot, setForgot] = useState(false);
   const [sent, setSent] = useState(false);
+  const [link, setLink] = useState('');
   const [change, setChange] = useState(recovery);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -71,6 +72,14 @@ export default function OfficeLogin({ then }) {
   };
   const reset = (e) => {
     e.preventDefault();
+    if (sent)
+      return work(async () => {
+        setChange(true);
+        const problem = await openLink(link);
+        if (problem) setChange(false);
+        else setPass('');
+        return problem;
+      });
     if (!email.trim()) return setError('ایمیل کامل نیست، مثلاً name@example.com');
     return work(async () => {
       const { error: problem } = await askReset(email);
@@ -156,7 +165,20 @@ export default function OfficeLogin({ then }) {
           <form onSubmit={reset} noValidate>
             <h1>{t(title)}</h1>
             {sent ? (
-              <p role="status">{t('اگر حسابی با این ایمیل باشد، لینک ساخت رمز تازه برایش می‌رود.')}</p>
+              <>
+                <p role="status">{t('لینک به ایمیلت رفت. اگر نیامد، پوشه هرزنامه را ببین.')}</p>
+                <p>{t('روی لینک داخل ایمیل نزن. انگشتت را رویش نگه دار، کپی کن و اینجا بچسبان.')}</p>
+                <Field
+                  label="لینک داخل ایمیل"
+                  icon="lock"
+                  dir="ltr"
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  autoComplete="off"
+                />
+                {fault}
+                {button('ادامه')}
+              </>
             ) : (
               <>
                 <Field label="ایمیل کاری" icon="mail" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} />
