@@ -3,7 +3,7 @@ import { useApp, useBack } from '../lib/app.jsx';
 import { passOk, weakness, latin } from '../public/check.js';
 import Field, { Password } from '../public/Field.jsx';
 import OfficeFrame from './Frame.jsx';
-import { askReset, check, confirmStep, enter, leave, newPassword, openLink, secondStep, useBoss } from './server.js';
+import { askReset, check, confirmStep, enter, leave, newPassword, openLink, secondStep, startSample, useBoss } from './server.js';
 
 const digits = (x) => latin(x).replace(/\D/g, '').slice(0, 6);
 // opened from the "forgot password" email
@@ -11,7 +11,7 @@ const recovery = !__HASH__ && /type=recovery/.test(window.location.hash);
 
 /** Staff sign-in: password, then an authenticator app's code. Nobody can register here. */
 export default function OfficeLogin({ then }) {
-  const { t, go, role, setRole } = useApp();
+  const { t, go } = useApp();
   const boss = useBoss();
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
@@ -30,9 +30,8 @@ export default function OfficeLogin({ then }) {
   }, [boss.state]);
   useEffect(() => {
     if (boss.state !== 'in' || change) return;
-    if (role) setRole(null);
     if (!then) go('/admin/desk');
-  }, [boss.state, change, then, go, role, setRole]);
+  }, [boss.state, change, then, go]);
   useEffect(() => {
     if (!second) {
       setStep(null);
@@ -82,8 +81,9 @@ export default function OfficeLogin({ then }) {
       });
     if (!email.trim()) return setError('ایمیل کامل نیست، مثلاً name@example.com');
     return work(async () => {
-      const { error: problem } = await askReset(email);
-      if (!problem) setSent(true);
+      const { error: problem, code: why } = await askReset(email);
+      // the last email still works, so its link can be pasted even when no new one may be sent
+      if (!problem || why === 'over_email_send_rate_limit') setSent(true);
       return problem;
     });
   };
@@ -97,10 +97,7 @@ export default function OfficeLogin({ then }) {
       return problem;
     });
   };
-  const sample = () => {
-    setRole('admin');
-    go(then || '/admin/desk');
-  };
+  const sample = () => startSample();
   const fault = (error || (!second && boss.note)) && (
     <p className="bad" role="alert">
       {t(error || boss.note)}
@@ -166,7 +163,7 @@ export default function OfficeLogin({ then }) {
             <h1>{t(title)}</h1>
             {sent ? (
               <>
-                <p role="status">{t('لینک به ایمیلت رفت. اگر نیامد، پوشه هرزنامه را ببین.')}</p>
+                <p role="status">{t('آخرین ایمیل بازیابی را باز کن. اگر نیامده، پوشه هرزنامه را ببین.')}</p>
                 <p>{t('روی لینک داخل ایمیل نزن. انگشتت را رویش نگه دار، کپی کن و اینجا بچسبان.')}</p>
                 <Field
                   label="لینک داخل ایمیل"
@@ -184,6 +181,16 @@ export default function OfficeLogin({ then }) {
                 <Field label="ایمیل کاری" icon="mail" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} />
                 {fault}
                 {button('فرستادن لینک')}
+                <button
+                  type="button"
+                  className="ghost full"
+                  onClick={() => {
+                    setSent(true);
+                    setError('');
+                  }}
+                >
+                  {t('ایمیلش را دارم')}
+                </button>
               </>
             )}
           </form>

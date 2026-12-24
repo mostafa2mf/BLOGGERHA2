@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { begin, pictureOf, reply } from './sample.js';
 import { HOME, KEY, ask, reason, store } from '../lib/server.js';
 
 /** The staff office's own link to the server. The server checks role, permissions and the second step on every request. */
@@ -11,6 +12,23 @@ const ears = new Set();
 const tell = (next) => {
   now = next;
   ears.forEach((f) => f());
+};
+// the sample dashboard lasts as long as the tab
+const TAB = 'bloggerha-office-sample';
+const tab = (value) => {
+  try {
+    if (value === undefined) return window.sessionStorage.getItem(TAB);
+    if (value) window.sessionStorage.setItem(TAB, '1');
+    else window.sessionStorage.removeItem(TAB);
+  } catch {
+    /* then only until the page is reloaded */
+  }
+  return value;
+};
+export const startSample = () => {
+  begin();
+  tab(true);
+  tell({ state: 'in', sample: true, me: { id: 'boss', role: 'ADMIN', name: 'مدیر اصلی', permissions: [] } });
 };
 export const useBoss = () =>
   useSyncExternalStore(
@@ -33,6 +51,7 @@ const headers = async () => {
   return token && { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
 };
 const post = async (path, body) => {
+  if (now.sample) return { data: await reply(body.action || body.op || path.split('/').at(-1), body.payload || body.args || {}) };
   try {
     const head = await headers();
     if (!head) {
@@ -56,11 +75,17 @@ export const run = (name, args = {}) => post('/rest/v1/rpc/' + name, args);
 
 /** A picture's private address, good for five minutes. */
 export const picture = async (path) => {
+  if (now.sample) return pictureOf(path);
   const { data } = await post('/storage/v1/object/sign/bloggerha/' + path.split('/').map(encodeURIComponent).join('/'), { expiresIn: 300 });
   return data?.signedURL ? HOME + '/storage/v1' + data.signedURL : '';
 };
 
 const out = async (note, scope = 'local') => {
+  if (now.sample) {
+    tab(false);
+    tell({ state: 'out', me: null });
+    return;
+  }
   await call((a) => a.signOut({ scope }));
   tell({ state: 'out', me: null, note });
 };
@@ -68,6 +93,10 @@ export const leave = () => out();
 export const leaveAll = () => out('از همه دستگاه‌ها خارج شدی.', 'global');
 
 export async function check() {
+  if (tab() && !/type=recovery/.test(window.location.hash)) {
+    startSample();
+    return;
+  }
   if (__HASH__) return;
   const { data } = await call((a) => a.getSession());
   if (!data?.session) {

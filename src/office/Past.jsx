@@ -71,7 +71,7 @@ export default function Past() {
         />
       </div>
       <div className="two past">
-        <section className="mini">
+        <section className="mini card">
           <h2>{t('تصمیم‌ها')}</h2>
           {log.data?.rows?.map((r) => (
             <p key={r.id}>
@@ -117,7 +117,7 @@ export default function Past() {
               />
             )}
           </section>
-          <section className="mini safe">
+          <section className="mini safe card">
             <h2>{t('امنیت مدیر')}</h2>
             <p>{t('ورود دومرحله‌ای همیشه روشن است و بعد از ۳۰ دقیقه بی‌کاری، خودکار خارج می‌شوی.')}</p>
             <div className="acts">

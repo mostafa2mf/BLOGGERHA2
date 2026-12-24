@@ -407,7 +407,7 @@ export function Shell({ id, sub, title, action, children }) {
     document.title = `${title} | ${t('بلاگرها')}`;
   }, [title, t]);
   return (
-    <div className="shell" data-role={role}>
+    <div className={real ? 'shell desk-shell' : 'shell'} data-role={role}>
       <button type="button" className="skip" onClick={() => main.current?.focus()}>
         {t('پرش به محتوا')}
       </button>
@@ -441,6 +441,7 @@ export function Shell({ id, sub, title, action, children }) {
           </div>
           <div className="tools">
             {action}
+            {real?.sample && <span className="tag">{t('نمونه')}</span>}
             <ThemeButton />
             <LangButton />
             {!real && <Bell role={role} />}

@@ -2,35 +2,23 @@ import { useState } from 'react';
 import { Shell } from '../lib/app.jsx';
 import Export from '../parts/Export.jsx';
 import { Chips, State, useLoad, useWords } from './kit.jsx';
+import { Card, Meters, Tile, Trend } from './charts.jsx';
 import { INVITE } from './People.jsx';
 import { look } from './server.js';
 
 const COUNT = {
-  registrations: 'ثبت‌نام',
-  campaigns: 'کمپین تازه',
-  invitations: 'درخواست همکاری',
-  attended: 'حضور',
-  completed: 'همکاری تمام‌شده',
-};
-
-/** Days gathered into at most ten bars. */
-const bars = (series) => {
-  const size = Math.ceil(series.length / 10);
-  const out = [];
-  for (let i = 0; i < series.length; i += size) {
-    const part = series.slice(i, i + size);
-    out.push({ from: part[0].day, to: part.at(-1).day, n: part.reduce((sum, x) => sum + x.registrations, 0) });
-  }
-  return out;
+  registrations: ['user', 'ثبت‌نام'],
+  campaigns: ['flag', 'کمپین تازه'],
+  invitations: ['chat', 'درخواست همکاری'],
+  attended: ['pin', 'حضور'],
+  completed: ['tick', 'همکاری تمام‌شده'],
 };
 
 export default function Numbers() {
-  const { t, n, day, time } = useWords();
+  const { t, n, time } = useWords();
   const [days, setDays] = useState(30);
   const all = useLoad(() => look('analytics', { days }), days);
   const x = all.data;
-  const list = x ? bars(x.series) : [];
-  const top = Math.max(1, ...list.map((b) => b.n));
   return (
     <Shell
       id="Stats"
@@ -56,12 +44,15 @@ export default function Numbers() {
                 name: 'خلاصه',
                 rows: [
                   ['شاخص', 'این بازه', 'بازه قبل'],
-                  ...Object.entries(COUNT).map(([k, name]) => [name, x.current[k] || 0, x.previous[k] || 0]),
+                  ...Object.entries(COUNT).map(([k, [, name]]) => [name, x.current[k] || 0, x.previous[k] || 0]),
                 ],
               },
               {
                 name: 'روزانه',
-                rows: [['روز', ...Object.values(COUNT)], ...x.series.map((s) => [s.day, ...Object.keys(COUNT).map((k) => s[k])])],
+                rows: [
+                  ['روز', ...Object.values(COUNT).map((c) => c[1])],
+                  ...x.series.map((s) => [s.day, ...Object.keys(COUNT).map((k) => s[k])]),
+                ],
               },
             ]}
           />
@@ -70,57 +61,34 @@ export default function Numbers() {
       <State from={all} />
       {x && (
         <>
-          <dl className="tiles">
-            {Object.entries(COUNT).map(([k, name]) => (
-              <div key={k}>
-                <dt>{t(name)}</dt>
-                <dd>{n(x.current[k] || 0)}</dd>
-                <small>
-                  {t('بازه قبل')} {n(x.previous[k] || 0)}
-                </small>
-              </div>
+          <div className="board">
+            {Object.entries(COUNT).map(([k, [icon, name]], i) => (
+              <Tile
+                key={k}
+                icon={icon}
+                name={name}
+                tone={['pearl', '', '', '', 'gold'][i]}
+                value={n(x.current[k] || 0)}
+                note={`${t('بازه قبل')} ${n(x.previous[k] || 0)}`}
+              />
             ))}
-            <div>
-              <dt>{t('منتظر تصمیم')}</dt>
-              <dd>{n(x.pending)}</dd>
-              <small>{t('همین حالا')}</small>
-            </div>
-          </dl>
-          <section className="graph">
-            <h2>{t('ثبت‌نام در این بازه')}</h2>
-            <div style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
-              {list.map((b) => (
-                <div key={b.from} title={`${day(b.from)}: ${n(b.n)}`}>
-                  <strong>{n(b.n)}</strong>
-                  <i style={{ height: (b.n / top) * 120 + 2 }} />
-                  <small>{day(b.from)}</small>
-                </div>
-              ))}
-            </div>
-          </section>
-          <div className="two">
-            <section className="mini">
-              <h2>{t('وضعیت همکاری‌ها')}</h2>
-              {x.statuses.map((s) => (
-                <p key={s.status}>
-                  <span>{t(INVITE[s.status] || s.status)}</span>
-                  <strong>{n(s.count)}</strong>
-                </p>
-              ))}
-              {!x.statuses.length && <p className="state">{t('در این بازه همکاری ثبت نشده.')}</p>}
-            </section>
-            <section className="mini">
-              <h2>{t('کسب‌وکارهای فعال‌تر')}</h2>
-              {x.leaders.map((s) => (
-                <p key={s.name}>
-                  <span dir="auto">{s.name}</span>
-                  <strong>
-                    {n(s.completed)} {t('از')} {n(s.invitations)}
-                  </strong>
-                </p>
-              ))}
-              {!x.leaders.length && <p className="state">{t('هنوز کسی در این فهرست نیست.')}</p>}
-            </section>
+            <Card icon="user" title="ثبت‌نام در این بازه" wide>
+              <Trend series={x.series} keys={[['registrations', 'ثبت‌نام']]} />
+            </Card>
+            <Card icon="tick" title="وضعیت همکاری‌ها">
+              {x.statuses.length ? (
+                <Meters rows={x.statuses.map((s) => ({ name: INVITE[s.status] || s.status, n: s.count }))} />
+              ) : (
+                <p className="state">{t('در این بازه همکاری ثبت نشده.')}</p>
+              )}
+            </Card>
+            <Card icon="shop" title="کسب‌وکارهای فعال‌تر">
+              {x.leaders.length ? (
+                <Meters rows={x.leaders.map((s) => ({ name: s.name, n: s.completed }))} />
+              ) : (
+                <p className="state">{t('هنوز کسی در این فهرست نیست.')}</p>
+              )}
+            </Card>
           </div>
           <p className="state">
             {t('به‌روز شده در')} {time(x.generated_at)}

@@ -50,7 +50,7 @@ const SAY = {
   invalid_credentials: 'ایمیل یا رمز درست نیست.',
   email_not_confirmed: 'اول ایمیلت را تأیید کن.',
   otp_expired: 'کد درست نیست یا وقتش گذشته.',
-  over_email_send_rate_limit: 'تعداد ایمیل‌ها زیاد شد. چند دقیقه دیگر دوباره بزن.',
+  over_email_send_rate_limit: 'سقف ایمیل این ساعت پر شد. یک ساعت دیگر دوباره بزن.',
   over_request_rate_limit: 'تلاش‌ها زیاد شد. چند دقیقه صبر کن.',
   weak_password: 'این رمز راحت حدس زده می‌شود.',
   same_password: 'رمز تازه باید با رمز قبلی فرق کند.',

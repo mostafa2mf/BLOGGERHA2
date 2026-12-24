@@ -71,7 +71,7 @@ export default function Chats({ me }) {
         />
       </div>
       <Split back="همه گفتگوها">
-        <section aria-label={t('گفتگوها')}>
+        <section aria-label={t('گفتگوها')} className="card">
           {rows.map((r) => (
             <Row
               key={r.id}
@@ -87,7 +87,7 @@ export default function Chats({ me }) {
           <Pages page={page} more={list.data?.has_more} onGo={setPage} />
         </section>
         {cur && (
-          <section aria-label={t('گفتگوی باز')} className="talk">
+          <section aria-label={t('گفتگوی باز')} className="talk card">
             <div className="talk-head">
               <h2 dir="auto">{cur.name}</h2>
               <label>

@@ -1,31 +1,33 @@
-import { lazy, useEffect, useMemo, useState } from 'react';
-import { panels } from './App.jsx';
+import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Office, useApp } from './lib/app.jsx';
 import Landing from './office/Landing.jsx';
 import Login from './office/Login.jsx';
 import NotFound from './screens/NotFound.jsx';
+import { connect } from './office/sample.js';
 import { check, leave, run, sectionsOf, useBoss } from './office/server.js';
 
-// The sample dashboard and the real one. Neither is part of the members' site.
-const sample = panels({ admin: () => import('./screens/admin.js') });
+// The rooms are not part of the members' site. The sample opens the same rooms with invented people.
 const real = (name) => lazy(() => import('./office/rooms.js').then((m) => ({ default: m[name] })));
 const REST = 30 * 60000;
 
-/** Lets a signed-in staff member into the real room, a visitor with the sample into the sample, and anyone else to the sign-in. */
+/** Lets a signed-in staff member, or a visitor of the sample, into the room, and anyone else to the sign-in. */
 function room(id, path) {
-  const Sample = sample('admin', id);
   const Real = real(id);
   return function Room() {
-    const { role } = useApp();
     const boss = useBoss();
-    if (boss.state === 'in') return <Signed boss={boss} id={id} Real={Real} />;
-    if (role === 'admin') return <Sample />;
-    return <Login then={path} />;
+    return boss.state === 'in' ? <Signed boss={boss} id={id} Real={Real} /> : <Login then={path} />;
   };
 }
 
 function Signed({ boss, id, Real }) {
-  const { path } = useApp();
+  const { path, spaces, setSpaces } = useApp();
+  // the sample desk also shows what was sent from the sample site on this device
+  const all = useRef(spaces);
+  all.current = spaces;
+  connect({
+    get: () => all.current,
+    log: (x) => setSpaces((old) => ({ ...old, admin: { ...old.admin, log: [...(old.admin?.log || []), x] } })),
+  });
   const [badges, setBadges] = useState({});
   const sections = useMemo(() => sectionsOf(boss.me), [boss.me]);
   const desk = sections.includes('Admin');
@@ -33,7 +35,7 @@ function Signed({ boss, id, Real }) {
     if (!desk) return undefined;
     const count = async () => {
       const { data } = await run('join_desk_v1');
-      if (data) setBadges({ Admin: data.pending, Inbox: data.unanswered || 0 });
+      if (data) setBadges({ Admin: data.cases ?? data.pending, Inbox: data.unanswered || 0 });
     };
     count();
     const timer = setInterval(() => !document.hidden && count(), 60000);
@@ -54,7 +56,7 @@ function Signed({ boss, id, Real }) {
       signs.forEach((s) => window.removeEventListener(s, stay));
     };
   }, []);
-  const value = useMemo(() => ({ me: boss.me, sections, badges, leave }), [boss.me, sections, badges]);
+  const value = useMemo(() => ({ me: boss.me, sample: boss.sample, sections, badges, leave }), [boss, sections, badges]);
   return (
     <Office.Provider value={value}>{sections.includes(id) ? <Real me={boss.me} /> : <Elsewhere first={sections[0]} />}</Office.Provider>
   );
@@ -75,7 +77,7 @@ function Elsewhere({ first }) {
   return first ? null : <NotFound />;
 }
 
-if (!__HASH__) check();
+check();
 
 /** Pages of the staff office. */
 export default {

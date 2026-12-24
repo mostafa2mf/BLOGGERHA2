@@ -111,7 +111,7 @@ export default function People({ me }) {
         />
       )}
       <Split back="همه اعضا">
-        <section aria-label={t('فهرست اعضا')}>
+        <section aria-label={t('فهرست اعضا')} className="card">
           {rows.map((r) => (
             <Row
               key={r.id}
