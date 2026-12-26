@@ -145,7 +145,7 @@ export function Facts({ rows }) {
     </dl>
   );
 }
-export function Shots({ paths }) {
+export function Shots({ paths, subdued = false }) {
   const { t } = useApp();
   const { picture } = useContext(Office);
   const [urls, setUrls] = useState([]);
@@ -160,7 +160,7 @@ export function Shots({ paths }) {
   }, [key, picture]);
   if (!urls.length) return null;
   return (
-    <div className="shots">
+    <div className={subdued ? "shots shots-approved" : "shots"}>
       {urls.map((u, i) =>
         u ? (
           <a key={u} href={u} target="_blank" rel="noreferrer">

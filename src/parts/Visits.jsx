@@ -357,7 +357,7 @@ function Review({ v, mine, go }) {
         </p>
       )}
       {r?.reason && r.status !== 'APPROVED' && <p className="bad" dir="auto">{r.reason}</p>}
-      {r?.images?.length > 0 && !open && <Shots paths={r.images} />}
+      {r?.images?.length > 0 && !open && <Shots paths={r.images} subdued={mine && r.status === 'APPROVED'} />}
       {open && (
         <form
           className="why-form"

@@ -1149,3 +1149,29 @@ i.s3 {
     white-space: nowrap;
   }
 }
+
+
+/* Quiet, premium gallery treatment. The approval mark does not obscure the proof. */
+.shots-approved a {
+  position: relative; display: block; border-radius: 14px;
+  box-shadow: 0 5px 16px rgba(48,40,23,.16);
+  overflow: hidden; isolation: isolate;
+  transition: transform .22s ease, box-shadow .22s ease;
+}
+.shots-approved a img { opacity: .96; filter: saturate(1.06); transition: opacity .22s ease, transform .3s ease; }
+.shots-approved a::after {
+  content: "✓"; position: absolute; inset-inline-end: 7px; inset-block-start: 7px;
+  display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%;
+  color: #fff; background: rgba(38,108,77,.90); border: 1px solid rgba(255,255,255,.56);
+  box-shadow: 0 2px 8px rgba(20,40,32,.25); pointer-events: none; font-size: 15px;
+}
+@media (hover:hover) { .shots-approved a:hover { transform: translateY(-2px); box-shadow: 0 9px 21px rgba(48,40,23,.20); } }
+.shots-approved a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.shots-approved a:hover img, .shots-approved a:focus-visible img { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+ .shots-approved a { animation: evidenceReveal .28s ease both; }
+ @keyframes evidenceReveal { from { opacity: .72; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+ .shots-approved a, .shots-approved a img { transition: none; animation: none; transform: none; }
+}
