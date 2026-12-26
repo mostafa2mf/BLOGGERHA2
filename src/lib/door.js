@@ -15,6 +15,11 @@ export function door(seat, lost) {
         headers: { apikey: KEY, Authorization: 'Bearer ' + who.token, 'Content-Type': type },
       });
       const data = await answer.json().catch(() => null);
+      // The response belongs to the account which sent the request, even if
+      // another account becomes active while it is in flight.
+      // A refreshed token for the same account is still valid.
+      const current = await seat();
+      if (!current || current.id !== who.id) return { error: OVER };
       const said = data?.error || (!answer.ok && data?.message);
       // the server's own Persian sentences are shown as they are
       if (said) return { error: /[\u0600-\u06FF]/.test(said) ? said : reason({ status: answer.status || 400 }) };
