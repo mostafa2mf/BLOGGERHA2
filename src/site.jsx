@@ -2,6 +2,7 @@ import { panels } from './App.jsx';
 import Landing from './public/Landing.jsx';
 import Register from './public/Register.jsx';
 import Login from './public/Login.jsx';
+import Door from './public/Door.jsx';
 import Status from './public/Status.jsx';
 import Reset from './public/Reset.jsx';
 import Terms from './public/Terms.jsx';
@@ -13,10 +14,26 @@ const room = (name) => screen('member', name);
 /** Pages of the members' site. */
 export default {
   '/': Landing,
-  '/register/blogger': () => <Register role="blogger" />,
-  '/register/business': () => <Register role="business" />,
-  '/login/blogger': () => <Login role="blogger" />,
-  '/login/business': () => <Login role="business" />,
+  '/register/blogger': () => (
+    <Door>
+      <Register role="blogger" />
+    </Door>
+  ),
+  '/register/business': () => (
+    <Door>
+      <Register role="business" />
+    </Door>
+  ),
+  '/login/blogger': () => (
+    <Door>
+      <Login role="blogger" />
+    </Door>
+  ),
+  '/login/business': () => (
+    <Door>
+      <Login role="business" />
+    </Door>
+  ),
   '/membership-status': Status,
   '/reset-password': Reset,
   '/terms': Terms,

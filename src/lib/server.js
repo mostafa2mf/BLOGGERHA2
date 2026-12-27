@@ -5,15 +5,15 @@
 export const HOME = 'https://ktlwqompeiefndufwovx.supabase.co';
 export const KEY = 'sb_publishable_3pi74rRo5NUXxfVNDi7P_g_-wbx7YBw';
 
-/** Open to everyone. Until then the owner can try it by opening any page once with ?live=1 (and ?live=0 to leave). */
+/** Open to everyone. Until then the owner can try it by opening any page once on a device with ?live=1 (and ?live=0 to leave). */
 const OPEN = false;
 const FLAG = 'bloggerha-live';
 
 const shelf = (key, value) => {
   try {
-    if (value === undefined) return window.sessionStorage.getItem(key);
-    if (value === null) window.sessionStorage.removeItem(key);
-    else window.sessionStorage.setItem(key, value);
+    if (value === undefined) return window.localStorage.getItem(key);
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
   } catch {
     /* the value then lasts for this page only */
   }
@@ -22,9 +22,11 @@ const shelf = (key, value) => {
 const asked = new URLSearchParams(window.location.search).get('live');
 if (asked === '1') shelf(FLAG, '1');
 if (asked === '0') shelf(FLAG, null);
+// a device with a real request keeps to the real server
+if (/^[0-9a-f]{64}$/.test(shelf('bloggerha-ticket') || '')) shelf(FLAG, '1');
 // links in the server's emails come back with their own marks in the address
 const fromMail = /[#&](access_token|error_code)=/.test(window.location.hash);
-export const live = !__HASH__ && (OPEN || shelf(FLAG) === '1' || asked === '1' || fromMail);
+export const live = !__HASH__ && (OPEN || (shelf(FLAG) === '1' && asked !== '0') || asked === '1' || fromMail);
 
 /** One sign-in store. Members and staff keep theirs apart. */
 export const store = (name) => {
@@ -89,6 +91,9 @@ const KIND = {
   اقامتگاه: 'اقامت و گردشگری',
   زیبایی: 'زیبایی و مد',
 };
+
+/** The panel a signed-in member of this device goes to when the app opens. */
+export const ownPanel = (value) => shelf('bloggerha-panel', value);
 
 const TICKET = 'bloggerha-ticket';
 const keepTicket = (value) => {

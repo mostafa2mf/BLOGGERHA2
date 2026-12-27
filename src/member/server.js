@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { ask, dropTicket, live, member as auth } from '../lib/server.js';
+import { ask, dropTicket, live, ownPanel, member as auth } from '../lib/server.js';
 import { door, post } from '../lib/door.js';
 
 /** The person using a member panel: 'load', 'out', 'wait' (not approved yet) or 'in'. `sample` marks the sample panels. */
@@ -71,13 +71,17 @@ export async function check() {
   }
   if (!live) return now;
   const who = await auth.seat();
-  if (!who) tell({ state: 'out', me: null });
+  if (!who) {
+    ownPanel(null);
+    tell({ state: 'out', me: null });
+  }
   else {
     const { data: me, error } = await real.act('me');
     if (error) tell({ state: 'out', me: null, note: error });
     else if (me.status !== 'ACTIVE' || !['BLOGGER', 'BUSINESS'].includes(me.role)) tell({ state: 'wait', me });
     else {
       dropTicket();
+      ownPanel(me.role.toLowerCase());
       tell({ state: 'in', me });
       real.run('quality_v1', { op: 'entered' });
     }
@@ -87,6 +91,7 @@ export async function check() {
 export const leave = async (all) => {
   const { sample } = now;
   tab('');
+  if (!sample) ownPanel(null);
   if (!sample) await ask((a) => a.signOut({ scope: all ? 'global' : 'local' }));
   tell({ state: 'out', me: null });
 };

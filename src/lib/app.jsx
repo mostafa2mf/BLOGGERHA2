@@ -135,7 +135,7 @@ export function AppProvider({ children }) {
     setSpaces({});
     setRole(null);
   }, []);
-  const go = useCallback((to, at) => {
+  const go = useCallback((to, at, instead) => {
     if (!__HASH__ && office(to) !== office(here.current)) {
       window.location.assign(to);
       return;
@@ -144,7 +144,7 @@ export function AppProvider({ children }) {
     spot.current = at || null;
     try {
       if (__HASH__) window.location.hash = toHash(to);
-      else window.history.pushState(null, '', to);
+      else window.history[instead ? 'replaceState' : 'pushState'](null, '', to);
     } catch {
       /* a locked-down frame still moves in memory */
     }
