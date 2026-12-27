@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useApp, useSpace } from '../lib/app.jsx';
-import { correctJoin, dropTicket, hasTicket, joinStatus } from '../lib/server.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, Logo, Pic, art, useApp, useSpace } from '../lib/app.jsx';
+import { correctJoin, dropTicket, enterFresh, hasTicket, joinStatus } from '../lib/server.js';
 import { check, leave, startSample, useMember } from '../member/server.js';
 import Frame from './Frame.jsx';
 import Field from './Field.jsx';
@@ -9,15 +9,14 @@ import { toPage } from './check.js';
 const TITLE = {
   load: 'در حال باز شدن',
   none: 'وضعیت عضویتت را ببین',
-  PENDING: 'درخواستت منتظر تأیید مدیر است',
-  ACTIVE: 'عضویتت تأیید شد',
+  lost: 'درخواست تازه‌ای ثبت نشد',
   REJECTED: 'عضویت پذیرفته نشد',
   fix: 'یک بخش باید اصلاح شود',
   BLOCKED: 'این حساب غیرفعال است',
   DELETED: 'این حساب بسته است',
   error: 'وضعیت باز نشد',
 };
-const AT = { PENDING: 1, REJECTED: 1, fix: 1, ACTIVE: 3 };
+const AT = { REJECTED: 1, fix: 1 };
 const FIELD = { instagram: 'صفحه اینستاگرام', city: 'شهر', category: 'دسته', brand: 'نام مجموعه', address: 'نشانی' };
 
 /** The way from the sign-up form to the panel. The office opens the door; this page shows when. */
@@ -28,6 +27,7 @@ export default function Status() {
   const [x, setX] = useState(undefined);
   const [error, setError] = useState('');
   const [value, setValue] = useState('');
+  const sent = useRef(hasTicket());
   const load = useCallback(async () => {
     const answer = await joinStatus();
     setError(answer.error || '');
@@ -40,21 +40,61 @@ export default function Status() {
     return () => clearInterval(timer);
   }, [load]);
   const me = x || (member.state === 'wait' || member.state === 'in' ? member.me : null);
-  const state = x === undefined && !error ? 'load' : error ? 'error' : !me ? 'none' : me.status === 'REJECTED' && me.field ? 'fix' : me.status;
+  const state = x === undefined && !error ? 'load' : error && !x ? 'error' : !me ? (sent.current ? 'lost' : 'none') : me.status === 'REJECTED' && me.field ? 'fix' : me.status;
   const role = (me?.role || s.role || 'blogger').toLowerCase();
   const enter = async () => {
     if (x?.sample) {
+      dropTicket();
       await startSample(role, x.sample);
       return go('/' + role);
     }
-    return (await check()).state === 'in' ? go('/' + role) : go('/login/' + role);
+    await enterFresh();
+    dropTicket();
+    return go((await check()).state === 'in' ? '/' + role : '/login/' + role);
   };
+  // the approval opens the panel by itself
+  const opening = useRef(false);
+  useEffect(() => {
+    if (state !== 'ACTIVE' || opening.current) return;
+    opening.current = true;
+    setTimeout(enter, 1400);
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (state === 'lost') dropTicket();
+  }, [state]);
   const correct = async (e) => {
     e.preventDefault();
     const problem = (await correctJoin(me.field === 'instagram' ? `https://www.instagram.com/${toPage(value)}/` : value.trim())).error;
     setError(problem || '');
     if (!problem) load();
   };
+  if (state === 'PENDING' || state === 'ACTIVE') {
+    const open = state === 'ACTIVE';
+    return (
+      <Frame title="وضعیت عضویت" plain stage quiet>
+        <div className={open ? 'waiting open' : 'waiting'} data-role={role === 'business' ? 'business' : 'blogger'}>
+          <div className="halo">
+            <div className="member-card">
+              <Pic src={art[role === 'business' ? 'table' : 'rose']} alt="" />
+              <span className="card-top">
+                <Logo />
+                <span>{t(role === 'business' ? 'کسب‌وکار' : 'بلاگر')}</span>
+              </span>
+              <strong dir="auto">{me.name}</strong>
+              <span className="card-foot">
+                <span>{t(open ? 'تأیید شد' : 'در انتظار تأیید')}</span>
+              </span>
+            </div>
+          </div>
+          <h1 aria-live="polite">{t(open ? 'خوش آمدی' : 'در انتظار تأیید مدیر')}</h1>
+          <p>{t(open ? 'داشبوردت همین حالا باز می‌شود.' : 'اطلاعاتت رسید. بعد از تأیید، داشبوردت باز می‌شود.')}</p>
+          <span className="pace" aria-hidden="true" />
+          {!open && <small>{t('می‌توانی اپ را ببندی و بعداً برگردی.')}</small>}
+          {error && <small role="alert">{t(error)}</small>}
+        </div>
+      </Frame>
+    );
+  }
   return (
     <Frame title="وضعیت عضویت" plain stage>
       <div className="status" data-role={role === 'business' ? 'business' : 'blogger'}>
@@ -75,20 +115,6 @@ export default function Status() {
                 {me.name}
               </p>
             )}
-            {state === 'PENDING' && (
-              <>
-                <p>{t('اطلاعاتت رسید. مدیر بررسی می‌کند و همین صفحه خودش عوض می‌شود.')}</p>
-                <p>{t('بعد از تأیید، با ایمیل و رمزی که ساختی وارد داشبوردت می‌شوی.')}</p>
-              </>
-            )}
-            {state === 'ACTIVE' && (
-              <>
-                <p>{t('خوش آمدی. داشبوردت باز است.')}</p>
-                <button type="button" className="cta dark" onClick={enter}>
-                  {t('ورود به داشبورد')}
-                </button>
-              </>
-            )}
             {state === 'REJECTED' && <p dir="auto">{me.reason || t('این درخواست با شرایط عضویت جور نبود.')}</p>}
             {state === 'fix' && (
               <form onSubmit={correct} noValidate>
@@ -105,9 +131,15 @@ export default function Status() {
                 {t('دوباره')}
               </button>
             )}
-            {state === 'none' && (
+            {(state === 'none' || state === 'lost') && (
               <>
-                <p>{t('وارد شو تا داشبوردت باز شود، یا تازه ثبت‌نام کن.')}</p>
+                <p>
+                  {t(
+                    state === 'lost'
+                      ? 'شاید این ایمیل از قبل حساب دارد. با همان وارد شو، یا با ایمیل دیگری ثبت‌نام کن.'
+                      : 'وارد شو تا داشبوردت باز شود، یا تازه ثبت‌نام کن.',
+                  )}
+                </p>
                 <div className="ways">
                   <Link to="/login/blogger" className="cta dark">
                     {t('ورود')}

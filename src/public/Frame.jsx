@@ -3,7 +3,7 @@ import { live } from '../lib/server.js';
 import { Back, Icon, Link, LangButton, Logo, ThemeButton, useApp } from '../lib/app.jsx';
 
 /** Header and footer of every public page. The admin entrance is deliberately not mentioned here. */
-export default function Frame({ title, children, plain, stage }) {
+export default function Frame({ title, children, plain, stage, quiet }) {
   const { t, role, reset, say, calm, setCalm } = useApp();
   const main = useRef(null);
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function Frame({ title, children, plain, stage }) {
         <i />
         <ThemeButton />
         <LangButton />
-        {member ? (
+        {quiet ? null : member ? (
           <Link to={'/' + role} className="cta">
             {t('پنل من')}
           </Link>
@@ -48,7 +48,7 @@ export default function Frame({ title, children, plain, stage }) {
         )}
         {children}
       </main>
-      <footer>
+      {!quiet && <footer>
         <strong className="lockup" dir="ltr">
           <Logo />
           <span>
@@ -78,7 +78,7 @@ export default function Frame({ title, children, plain, stage }) {
             {t('شروع دوباره پیش‌نمایش')}
           </button>
         )}
-      </footer>
+      </footer>}
     </div>
   );
 }

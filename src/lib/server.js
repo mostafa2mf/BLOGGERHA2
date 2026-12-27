@@ -103,6 +103,7 @@ const keepTicket = (value) => {
 };
 export const hasTicket = () => !!keepTicket();
 export const dropTicket = () => keepTicket('');
+let fresh = null;
 
 /** One open request to the server: no session, only the public key. */
 const open = async (path, body, token) => {
@@ -145,7 +146,10 @@ export async function join(role, f, password) {
   }
   const ticket = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
   const answer = await open('/functions/v1/member-join', { ...who, password, ticket });
-  if (!answer.error) keepTicket(ticket);
+  if (!answer.error) {
+    keepTicket(ticket);
+    fresh = { email: who.email, password };
+  }
   return answer;
 }
 /** The office adds a member who may sign in at once. `token` is the staff member's own session. */
@@ -159,6 +163,12 @@ export async function joinStatus() {
   const { profileOf } = await import('./world.js');
   const p = profileOf(ticket);
   return { data: p ? { ...p, sample: p.id } : null };
+}
+/** After the approval, the page that sent the form goes in by itself. The password was only ever in this page's memory. */
+export async function enterFresh() {
+  const who = fresh;
+  fresh = null;
+  return !!who && !(await signIn(who.email, who.password)).error;
 }
 export async function correctJoin(value) {
   if (live) return open('/rest/v1/rpc/join_correct_v1', { ticket: keepTicket(), value });

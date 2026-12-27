@@ -92,7 +92,8 @@ export async function check() {
     return;
   }
   const { data: level } = await call((a) => a.mfa.getAuthenticatorAssuranceLevel());
-  tell({ state: level?.currentLevel === 'aal2' ? 'in' : 'mfa', me });
+  // `fresh`: no authenticator app yet, so a new password may be saved before the second step
+  tell({ state: level?.currentLevel === 'aal2' ? 'in' : 'mfa', me, fresh: level?.nextLevel !== 'aal2' });
 }
 export async function enter(email, password) {
   const { error } = await call((a) => a.signInWithPassword({ email: email.trim().toLowerCase(), password }));
@@ -111,7 +112,7 @@ export async function secondStep() {
   for (const old of (data.all || []).filter((f) => f.status !== 'verified')) await call((a) => a.mfa.unenroll({ factorId: old.id }));
   const made = await call((a) => a.mfa.enroll({ factorType: 'totp', friendlyName: 'bloggerha-office', issuer: 'Bloggerha' }));
   if (made.error) return { error: made.error };
-  return { id: made.data.id, qr: made.data.totp.qr_code, secret: made.data.totp.secret };
+  return { id: made.data.id, qr: made.data.totp.qr_code, secret: made.data.totp.secret, uri: made.data.totp.uri };
 }
 export async function confirmStep(factorId, code) {
   const { error } = await call((a) => a.mfa.challengeAndVerify({ factorId, code }));

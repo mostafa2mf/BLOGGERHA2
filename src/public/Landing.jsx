@@ -1,3 +1,4 @@
+import { useMember } from '../member/server.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useApp } from '../lib/app.jsx';
 import { OFFERS } from '../data/offers.js';
@@ -42,8 +43,17 @@ const DETAIL = {
   business: ['هدیه، زمان و نوع محتوا', 'مهمان‌ها با تأیید مدیر', '۱۷:۰۰ → ۱۸:۳۰', 'با نتیجه هر کمپین'],
 };
 
+// opening the app takes a signed-in member to their own panel; coming back to this page later does not
+let opened = __HASH__ || window.location.pathname !== '/';
+
 export default function Landing() {
-  const { t } = useApp();
+  const { t, go } = useApp();
+  const member = useMember();
+  useEffect(() => {
+    if (opened || member.state === 'load') return;
+    opened = true;
+    if (member.state === 'in' && !member.sample) go('/' + member.me.role.toLowerCase());
+  }, [member, go]);
   const [side, setSide] = useState('blogger');
   const [open, setOpen] = useState(null);
   const x = SIDE[side];

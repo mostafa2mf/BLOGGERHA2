@@ -13,6 +13,7 @@ import App from './App.jsx';
 import site from './site.jsx';
 import { firstLang } from './lib/app.jsx';
 import { loadEnglish } from './lib/text.js';
+import { hasTicket } from './lib/server.js';
 
 // After a new release an open tab may ask for a file that is gone. One reload brings the new version.
 window.addEventListener('vite:preloadError', () => {
@@ -26,6 +27,8 @@ window.addEventListener('vite:preloadError', () => {
 });
 
 // The members' site and the staff office are two separate pages. Only the one-file preview holds both.
+// Someone waiting for the office's answer opens the app on that answer, and goes in once approved.
+if (!__HASH__ && hasTicket() && /^\/($|login|register)/.test(window.location.pathname)) window.history.replaceState(null, '', '/membership-status');
 let map = site;
 const start = () => createRoot(document.getElementById('root')).render(<App map={map} />);
 const first = firstLang === 'en' ? loadEnglish() : Promise.resolve();

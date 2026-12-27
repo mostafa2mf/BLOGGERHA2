@@ -23,7 +23,8 @@ export default function OfficeLogin({ then }) {
   const [change, setChange] = useState(recovery);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const second = boss.state === 'mfa';
+  const renew = change && (boss.state === 'in' || (boss.state === 'mfa' && boss.fresh));
+  const second = boss.state === 'mfa' && !renew;
 
   useEffect(() => {
     if (boss.state === 'load') check();
@@ -200,7 +201,11 @@ export default function OfficeLogin({ then }) {
             <h1>{t(title)}</h1>
             {step?.qr && (
               <>
-                <p>{t('این تصویر را با اپ رمزساز گوشی، مثل Google Authenticator، اسکن کن. فقط همین یک بار لازم است.')}</p>
+                <p>{t('با گوشی هستی؟ دکمه را بزن تا در اپ رمزساز همین گوشی باز شود، بعد کد شش‌رقمی آن را اینجا بنویس. فقط همین یک بار لازم است.')}</p>
+                <a className="ghost full" href={step.uri}>
+                  {t('باز کردن در اپ رمزساز')}
+                </a>
+                <p>{t('با کامپیوتر هستی؟ این تصویر را با گوشی اسکن کن.')}</p>
                 <img className="qr" src={step.qr} alt={t('تصویر کد برای اپ رمزساز')} />
                 <details>
                   <summary>{t('اسکن نمی‌شود؟')}</summary>
@@ -227,7 +232,7 @@ export default function OfficeLogin({ then }) {
             {button('ورود')}
           </form>
         )}
-        {boss.state === 'in' && change && (
+        {renew && (
           <form onSubmit={save} noValidate>
             <h1>{t('رمز تازه')}</h1>
             <Password label="رمز تازه" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" />

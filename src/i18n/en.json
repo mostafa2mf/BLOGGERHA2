@@ -183,7 +183,7 @@
  "دلیل رد چیست؟": "Why reject it?",
  "برای اصلاح برگشت": "sent back for changes",
  "رد شد": "rejected",
- "تأیید شد": "approved",
+ "تأیید شد": "Approved",
  "میز تصمیم مدیر، دسکتاپ": "Admin desk, desktop",
  "میز مدیر، چهارشنبه ۲ دی": "Admin desk, Wednesday, Dec 23",
  "جستجوی عضو یا کمپین": "Search members or campaigns",
@@ -1803,5 +1803,17 @@
  "بیشتر چه می‌سازی؟": "What do you mostly create?",
  "کجا پیدایتان کنیم؟": "Where can we find you?",
  "سلام، امتیاز آخرم اشتباه حساب شده. بررسی می‌کنید؟": "Hello, my last rating looks wrong. Could you check it?",
- "روز در این هفته": "days this week"
+ "روز در این هفته": "days this week",
+ "درخواست تازه‌ای ثبت نشد": "No new request was saved",
+ "شاید این ایمیل از قبل حساب دارد. با همان وارد شو، یا با ایمیل دیگری ثبت‌نام کن.": "This email may already have an account. Sign in with it, or join with another email.",
+ "باز کردن در اپ رمزساز": "Open in the authenticator app",
+ "با کامپیوتر هستی؟ این تصویر را با گوشی اسکن کن.": "On a computer? Scan this picture with your phone.",
+ "با گوشی هستی؟ دکمه را بزن تا در اپ رمزساز همین گوشی باز شود، بعد کد شش‌رقمی آن را اینجا بنویس. فقط همین یک بار لازم است.": "On your phone? Tap the button to open the authenticator app, then type its six-digit code here. This is needed only once.",
+ "در انتظار تأیید مدیر": "Waiting for approval",
+ "در انتظار تأیید": "Waiting",
+ "خوش آمدی": "Welcome",
+ "داشبوردت همین حالا باز می‌شود": "Your dashboard is opening",
+ "می‌توانی اپ را ببندی و بعداً برگردی.": "You can close the app and come back later.",
+ "با این ایمیل از قبل حسابی هست. وارد شو یا ایمیل دیگری بنویس.": "This email already has an account. Sign in or use another email.",
+ "اطلاعاتت رسید. بعد از تأیید، داشبوردت باز می‌شود.": "We have your details. Once approved, your dashboard opens."
 }
