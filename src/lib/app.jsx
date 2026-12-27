@@ -323,8 +323,9 @@ export function LangButton() {
 
 function Bell() {
   const { t } = useApp();
-  const { notes, readNotes } = useContext(Office);
+  const { notes, readNotes, noticeUnread } = useContext(Office);
   const fresh = notes.filter((n) => !n.read);
+  const total = Number.isSafeInteger(noticeUnread) && noticeUnread >= 0 ? noticeUnread : fresh.length;
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   useEffect(() => {
@@ -345,17 +346,17 @@ function Bell() {
         type="button"
         className="round"
         aria-expanded={open}
-        aria-label={t('اعلان‌ها') + (fresh.length ? ' ' + t(fa(fresh.length)) : '')}
+        aria-label={t('اعلان‌ها') + (total ? ' ' + t(fa(total)) : '')}
         onClick={() => setOpen(!open)}
       >
         <Icon name="bell" />
-        {fresh.length > 0 && <span className="count">{t(fa(fresh.length))}</span>}
+        {total > 0 && <span className="count">{t(fa(total))}</span>}
       </button>
       {open && (
         <div className="notes">
           <div className="notes-head">
             <strong>{t('اعلان‌ها')}</strong>
-            {fresh.length > 0 && (
+            {total > 0 && (
               <button type="button" onClick={readNotes}>
                 {t('همه را خواندم')}
               </button>

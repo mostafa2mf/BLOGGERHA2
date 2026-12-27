@@ -4,6 +4,7 @@ import { Search, State, useWords } from '../lib/kit.jsx';
 import { match } from '../lib/text.js';
 import { CitySheet, OPEN } from '../parts/Cities.jsx';
 import { useOffers } from './data.js';
+import { dayOfferCount, profileCity, selectOffers } from './matching.js';
 import OfferPage, { OfferCard, useKept } from './Offer.jsx';
 import { Cover, Days } from './pieces.jsx';
 import { KINDS } from './words.js';
@@ -12,11 +13,11 @@ let given = {};
 /** What the home page asked to see: a kind, a day to pick, or the kept ones. */
 export const looking = { set: (x) => (given = x) };
 
-export default function Explore() {
+export default function Explore({ me }) {
   const { t, n } = useWords();
   const { lang } = useApp();
-  const load = useOffers();
-  const [want] = useState(given);
+  const load = useOffers(me);
+  const [want] = useState(() => given.owner === me.id ? given : {});
   useEffect(() => {
     given = {};
   }, []);
@@ -25,34 +26,28 @@ export default function Explore() {
   const [kind, setKind] = useState(want.kind || '');
   const [only, setOnly] = useState(!!want.kept);
   const [hide, setHide] = useState(false);
-  const [city, setCity] = useState(OPEN[0]);
+  const [city, setCity] = useState(() => OPEN.includes(want.city) ? want.city : profileCity(me, OPEN));
   const [cities, setCities] = useState(false);
   const [open, setOpen] = useState(null);
-  const [kept, flip] = useKept();
+  const [kept, flip] = useKept(me.id);
   const pick = useRef(null);
   useEffect(() => {
     if (want.focus === 'kind') pick.current?.focus();
   }, [want]);
   const all = load.data?.offers || [];
-  const on = (d) => all.filter((o) => !o.mine && o.days.some((x) => x.day === d && x.left)).length;
-  const q = text.trim();
-  const rows = all.filter(
-    (o) =>
-      o.city === city &&
-      (!day || o.days.some((d) => d.day === day)) &&
-      (!kind || o.category === kind) &&
-      (!only || kept.includes(o.key)) &&
-      (!hide || (!o.full && !o.mine)) &&
-      (!q || match(o.title + ' ' + o.offer + ' ' + (o.place || ''), q)),
-  );
-  if (open)
+  const filters = { city, kind, only, kept, hide, q: text, match };
+  const on = (d) => dayOfferCount(all, filters, d);
+  const rows = selectOffers(all, { ...filters, day });
+  const opened = open && all.find(o => o.key === open.key);
+  if (opened && load.data)
     return (
       <OfferPage
-        o={day ? { ...open, days: [...open.days].sort((a) => (a.day === day ? -1 : 0)) } : open}
+        o={opened}
+        initialDay={day}
         id="Explore"
         owed={load.data.owed}
-        kept={kept.includes(open.key)}
-        onKeep={() => flip(open.key)}
+        kept={kept.includes(opened.key)}
+        onKeep={() => flip(opened.key)}
         onClose={() => setOpen(null)}
         onDone={load.again}
       />

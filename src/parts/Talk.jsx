@@ -99,6 +99,9 @@ export default function Talk({ messages, mine, me, onSend, topics = [], label = 
   const file = useRef(null);
   const tape = useRecorder(say);
   const near = useRef(true);
+  const sending = useRef(new Set());
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const count = messages.length + out.length;
   useEffect(() => {
     // stay at the newest message unless the reader has scrolled up
@@ -108,10 +111,18 @@ export default function Talk({ messages, mine, me, onSend, topics = [], label = 
   }, [count, tall]);
 
   const deliver = async (m) => {
+    if (!alive.current || sending.current.has(m.token)) return;
+    sending.current.add(m.token);
     setOut((all) => all.map((x) => (x.token === m.token ? { ...x, bad: '' } : x)));
-    const problem = await onSend(m.pack);
-    if (problem) setOut((all) => all.map((x) => (x.token === m.token ? { ...x, bad: problem } : x)));
-    else setOut((all) => all.filter((x) => x.token !== m.token));
+    try {
+      const problem = await onSend(m.pack);
+      if (!alive.current) return;
+      if (problem) setOut((all) => all.map((x) => (x.token === m.token ? { ...x, bad: problem } : x)));
+      else setOut((all) => all.filter((x) => x.token !== m.token));
+    } catch {
+      // Keep the same idempotency token and original attachments for an explicit retry.
+      if (alive.current) setOut((all) => all.map((x) => (x.token === m.token ? { ...x, bad: 'پیام فرستاده نشد. دوباره بزن.' } : x)));
+    } finally { sending.current.delete(m.token); }
   };
   const send = () => {
     const body = draft.trim();

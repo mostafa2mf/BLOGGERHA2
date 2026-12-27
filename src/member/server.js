@@ -77,7 +77,7 @@ export async function check() {
   }
   else {
     const { data: me, error } = await real.act('me');
-    if (error) tell({ state: 'out', me: null, note: error });
+    if (error || !me || me.id !== who.id) tell({ state: 'out', me: null, note: error || 'نشست معتبر نیست.' });
     else if (me.status !== 'ACTIVE' || !['BLOGGER', 'BUSINESS'].includes(me.role)) tell({ state: 'wait', me });
     else {
       dropTicket();

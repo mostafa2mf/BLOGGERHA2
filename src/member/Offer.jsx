@@ -7,21 +7,25 @@ import { Cover, Days, Fact, Fold, Ticks } from './pieces.jsx';
 import { hashesIn, planOf, rulesIn, tagsIn } from './words.js';
 
 // ---- offers kept for later, on this device
-const KEPT = 'bloggerha-kept';
-const read = () => {
+const KEPT = 'bloggerha-kept:';
+const slot = (owner) => owner ? KEPT + encodeURIComponent(owner) : null;
+const read = (owner) => {
   try {
-    return JSON.parse(window.localStorage.getItem(KEPT)) || [];
+    const key = slot(owner);
+    const kept = key && JSON.parse(window.localStorage.getItem(key));
+    return Array.isArray(kept) ? kept.filter(x => typeof x === 'string') : [];
   } catch {
     return [];
   }
 };
-export function useKept() {
-  const [kept, setKept] = useState(read);
+export function useKept(owner) {
+  const [state, setKept] = useState(() => ({ owner, items: read(owner) }));
+  const kept = state.owner === owner ? state.items : read(owner);
   const flip = (key) => {
     const next = kept.includes(key) ? kept.filter((k) => k !== key) : [...kept, key];
-    setKept(next);
+    setKept({ owner, items: next });
     try {
-      window.localStorage.setItem(KEPT, JSON.stringify(next));
+      if (slot(owner)) window.localStorage.setItem(slot(owner), JSON.stringify(next));
     } catch {
       /* then only for this visit */
     }
@@ -73,12 +77,12 @@ export function OfferCard({ o, kept, onKeep, onOpen }) {
 }
 
 /** The whole page of one offer, with the request always under the thumb. */
-export default function OfferPage({ o, id, owed, kept, onKeep, onClose, onDone }) {
+export default function OfferPage({ o, id, owed, kept, onKeep, onClose, onDone, initialDay }) {
   const { t, n, time, comma } = useWords();
   const { say } = useApp();
   const work = useWork();
   const first = o.days.find((d) => d.left) || o.days[0];
-  const [day, setDay] = useState(first.day);
+  const [day, setDay] = useState(() => o.days.some(d => d.day === initialDay) ? initialDay : first.day);
   const [busy, setBusy] = useState(false);
   const c = o.days.find((d) => d.day === day) || first;
   useBack(true, onClose);
@@ -132,7 +136,7 @@ export default function OfferPage({ o, id, owed, kept, onKeep, onClose, onDone }
               value={day}
               onPick={(d) => d && setDay(d)}
               off={(d) => !o.days.find((x) => x.day === d).left}
-              mark={(d) => <small className="seat-note">{o.days.find((x) => x.day === d).left ? `${n(o.days.find((x) => x.day === d).left)} ${t('جا')}` : t('پر')}</small>}
+              mark={(d) => <small className="seat-note">{o.days.find((x) => x.day === d).left == null ? '—' : o.days.find((x) => x.day === d).left > 0 ? `${n(o.days.find((x) => x.day === d).left)} ${t('جا')}` : t('پر')}</small>}
             />
           </section>
         )}

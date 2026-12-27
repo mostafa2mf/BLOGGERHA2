@@ -83,8 +83,8 @@ export async function check() {
     return;
   }
   const { data: me, error } = await act('me');
-  if (error) {
-    tell({ state: 'out', me: null, note: error });
+  if (error || !me || me.id !== data.session.user.id) {
+    tell({ state: 'out', me: null, note: error || 'نشست معتبر نیست.' });
     return;
   }
   if (!['ADMIN', 'STAFF'].includes(me.role) || me.status !== 'ACTIVE') {

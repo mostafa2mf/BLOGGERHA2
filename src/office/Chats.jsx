@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Office, Shell, Split, useApp } from '../lib/app.jsx';
 import { Chips, Pages, Row, Search, State, useCalmText, useLoad, useWords } from './kit.jsx';
 import { act, look, write } from './server.js';
@@ -42,21 +42,42 @@ export default function Chats({ me }) {
     if (id) setOpen(id);
   }, [id]);
   const messages = id && talk.data?.messages?.every((m) => m.conversation_id === id) ? talk.data.messages : [];
-  const unread = messages.some((m) => !m.read_at && m.sender_id === cur?.user_id);
+  const unread = messages.filter((m) => !m.read_at && m.sender_id === cur?.user_id).map((m) => m.id).join('|');
+  const reading = useRef(new Set());
   useEffect(() => {
-    if (id && unread) act('chat_read', { id });
-  }, [id, unread, messages.length]);
+    let gone = false;
+    const read = async () => {
+      if (!id || !unread || document.hidden || reading.current.has(id)) return;
+      reading.current.add(id);
+      try {
+        const { error } = await act('chat_read', { id });
+        if (!gone && !error) { talk.again(); list.again(); }
+      } catch { /* retry when visible */ }
+      finally { reading.current.delete(id); }
+    };
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => { gone = true; document.removeEventListener('visibilitychange', read); };
+  }, [id, unread, talk.again, list.again, talk.data]);
   // the open talk is live, and new talks join the list by themselves
   const { again } = talk;
   const { again: listAgain } = list;
   useEffect(() => {
     let turn = 0;
-    const timer = setInterval(() => {
-      if (document.hidden) return;
-      again();
-      if ((turn += 1) % 3 === 0) listAgain();
-    }, 4000);
-    return () => clearInterval(timer);
+    let looking = false;
+    let gone = false;
+    const refresh = async () => {
+      if (gone || document.hidden || looking) return;
+      looking = true;
+      try {
+        await Promise.all([again(), ...( (++turn % 3 === 0) ? [listAgain()] : [])]);
+      } catch { /* next foreground poll may recover */ }
+      finally { looking = false; }
+    };
+    const timer = setInterval(refresh, 4000);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { gone = true; clearInterval(timer); window.removeEventListener('online', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [again, listAgain]);
 
   const go = async (action, payload, words, after) => {

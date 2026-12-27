@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Office, Shell, useApp } from '../lib/app.jsx';
 import { State, useLoad } from '../lib/kit.jsx';
 import Talk from '../parts/Talk.jsx';
@@ -33,29 +33,59 @@ const PLACE = [
 function room(Screen, props) {
   return function Room() {
     const { me, sample } = useMember();
+    if (!me?.id || me.status !== 'ACTIVE' || !['BLOGGER', 'BUSINESS'].includes(me.role)) return null;
+    // Recreate all account-owned state when role, identity or live/sample mode changes.
+    return <Scoped key={JSON.stringify([me.id, me.role, !!sample])} me={me} sample={sample} />;
+  };
+  function Scoped({ me, sample }) {
     const { path } = useApp();
-    const area = me?.role === 'BUSINESS' ? 'business' : 'blogger';
+    const area = me.role === 'BUSINESS' ? 'business' : 'blogger';
     const [notes, setNotes] = useState([]);
     const [unread, setUnread] = useState(0);
-    const id = me?.id;
-    const load = useCallback(async () => {
-      if (!id) return;
-      const [news, letters] = await Promise.all([gate.act('notifications'), gate.read(`messages?select=id&read_at=is.null&sender_id=neq.${id}&limit=20`)]);
-      if (Array.isArray(news.data))
-        setNotes(
-          news.data.slice(0, 12).map((x) => ({
-            id: x.id,
-            text: tidy(x.body),
-            read: !!x.read_at,
-            to: (PLACE.find(([re]) => re.test(x.route || '')) || PLACE[/کمپین|آفر/.test(x.body) ? 1 : 0])[1][area],
-          })),
-        );
-      if (Array.isArray(letters.data)) setUnread(letters.data.length);
+    const [noticeUnread, setNoticeUnread] = useState(0);
+    const id = me.id;
+    const active = useRef(false);
+    const turn = useRef(0);
+    const flight = useRef(false);
+    const load = useCallback(async (background = false) => {
+      if (!active.current || (background === true && flight.current)) return;
+      const mine = ++turn.current;
+      flight.current = true;
+      try {
+        const [news, letters] = await Promise.all([gate.act('notifications'), gate.read(`messages?select=id&read_at=is.null&sender_id=neq.${id}&limit=20`)]);
+        if (!active.current || mine !== turn.current) return;
+        if (!news?.error && Array.isArray(news?.data))
+          setNotes(
+            news.data.slice(0, 12).map((x) => ({
+              id: x.id,
+              text: tidy(x.body),
+              read: !!x.read_at,
+              to: (PLACE.find(([re]) => re.test(x.route || '')) || PLACE[/کمپین|آفر/.test(x.body) ? 1 : 0])[1][area],
+            })),
+          );
+        if (!news?.error && Array.isArray(news?.data)) setNoticeUnread(news.data.filter(x => !x.read_at).length);
+        if (!letters?.error && Array.isArray(letters?.data)) setUnread(letters.data.length);
+      } catch {
+        // A transient failure leaves this account's previously loaded information visible.
+      } finally {
+        if (mine === turn.current) flight.current = false;
+      }
     }, [id, area]);
     useEffect(() => {
+      active.current = true;
       load();
-      const timer = setInterval(() => !document.hidden && load(), 20000);
-      return () => clearInterval(timer);
+      const refresh = () => !document.hidden && load(true);
+      const timer = setInterval(refresh, 20000);
+      window.addEventListener('online', refresh);
+      document.addEventListener('visibilitychange', refresh);
+      return () => {
+        active.current = false;
+        ++turn.current;
+        flight.current = false;
+        clearInterval(timer);
+        window.removeEventListener('online', refresh);
+        document.removeEventListener('visibilitychange', refresh);
+      };
     }, [load, path]);
     const value = useMemo(
       () => ({
@@ -63,14 +93,18 @@ function room(Screen, props) {
         me,
         sample,
         notes,
+        noticeUnread,
         badges: { BloggerChat: unread, BusinessChat: unread },
         leave,
         readNotes: async () => {
-          await gate.act('notifications_read');
-          load();
+          if (!active.current) return;
+          try {
+            const { error } = await gate.act('notifications_read');
+            if (!error && active.current) load();
+          } catch { /* stay unread until the server acknowledges */ }
         },
       }),
-      [me, sample, notes, unread, load],
+      [me, sample, notes, unread, noticeUnread, load],
     );
     // the last render while signing out
     if (!me) return null;
@@ -95,19 +129,40 @@ function Meetings({ me }) {
 function Letters({ me, id, topics, reload }) {
   const { t } = useApp();
   const { sample } = useMember();
-  const talk = useLoad(() => gate.act('chat_get'), 'once');
+  const talk = useLoad(() => gate.act('chat_get'), JSON.stringify([me.id, me.role, !!sample]));
   const { again } = talk;
   const messages = talk.data?.messages || [];
-  const fresh = messages.filter((m) => m.sender_id !== me.id && !m.read_at).length;
+  const fresh = messages.filter((m) => m.sender_id !== me.id && !m.read_at).map((m) => m.id).join('|');
+  const reading = useRef(false);
+  const looking = useRef(false);
   useEffect(() => {
-    if (fresh && !document.hidden) gate.act('chat_read').then(reload);
-  }, [fresh, reload]);
+    let gone = false;
+    const read = async () => {
+      if (!fresh || document.hidden || reading.current) return;
+      reading.current = true;
+      try {
+        const { error } = await gate.act('chat_read');
+        if (!gone && !error) { reload(); await again(); }
+      } catch { /* retry only while visible */ }
+      finally { reading.current = false; }
+    };
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => { gone = true; document.removeEventListener('visibilitychange', read); };
+  }, [fresh, reload, again, talk.data]);
   useEffect(() => {
-    const look = () => !document.hidden && again();
+    const look = async () => {
+      if (document.hidden || looking.current) return;
+      looking.current = true;
+      try { await again(); } catch { /* wait for next poll */ }
+      finally { looking.current = false; }
+    };
     const timer = setInterval(look, 4000);
+    window.addEventListener('online', look);
     document.addEventListener('visibilitychange', look);
     return () => {
       clearInterval(timer);
+      window.removeEventListener('online', look);
       document.removeEventListener('visibilitychange', look);
     };
   }, [again]);

@@ -181,14 +181,19 @@ function Visit({ id, role, seed, onChange }) {
   const c = v.campaign;
   const go = async (action, payload, words) => {
     setBusy(true);
-    const { error } = await act(action, payload);
-    setBusy(false);
-    say(error || words);
-    if (error) return error;
-    setMode(null);
-    file.again();
-    onChange();
-    return '';
+    try {
+      const { error } = await act(action, payload);
+      say(error || words);
+      if (error) return error;
+      setMode(null);
+      file.again();
+      onChange();
+      return '';
+    } catch {
+      const error = 'این کار انجام نشد. دوباره امتحان کن.';
+      say(error);
+      return error;
+    } finally { setBusy(false); }
   };
   const move = (status, words, reason) => go('invite_update', { id, status, reason }, words);
   const admin = role === 'ADMIN';
@@ -398,21 +403,25 @@ function Review({ v, mine, go }) {
   const [shots, setShots] = useState([]);
   const [busy, setBusy] = useState(false);
   const file = useRef(null);
+  const locked = useRef(false);
   const add = async (e) => {
     const files = [...e.target.files].slice(0, 4 - shots.length);
     e.target.value = '';
+    if (locked.current || !open || !files.length) return;
+    locked.current = true;
     setBusy(true);
-    for (const f of files) {
+    try { for (const f of files) {
       try {
         const blob = await smaller(f);
         const { data, error } = await keep(blob, 'review');
         if (error) say(error);
-        else setShots((all) => [...all, { path: data, url: URL.createObjectURL(blob) }]);
+        else if (typeof data === 'string' && data.trim())
+          setShots((all) => all.length >= 4 || all.some((x) => x.path === data) ? all : [...all, { path: data, url: URL.createObjectURL(blob) }]);
+        else say('این عکس باز نشد. یک عکس دیگر انتخاب کن.');
       } catch {
         say('این عکس باز نشد. یک عکس دیگر انتخاب کن.');
       }
-    }
-    setBusy(false);
+    } } finally { locked.current = false; setBusy(false); }
   };
   return (
     <div className="mini">
@@ -428,9 +437,15 @@ function Review({ v, mine, go }) {
       {open && (
         <form
           className="why-form"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            go('review_submit', { invite_id: v.id, images: shots.map((s) => s.path), body: body.trim(), rating }, 'ریویو رسید.');
+            if (!open || locked.current || shots.length !== 4 || new Set(shots.map((s) => s.path)).size !== 4) return;
+            locked.current = true;
+            setBusy(true);
+            try {
+              await go('review_submit', { invite_id: v.id, images: shots.map((s) => s.path), body: body.trim(), rating }, 'ریویو رسید.');
+            } catch { say('ریویو فرستاده نشد. دوباره بزن.'); }
+            finally { locked.current = false; setBusy(false); }
           }}
         >
           <p className="muted">{t('چهار عکس از همان جایی که رفتی بگذار. تا نرسد، در شمار دو قرار می‌ماند.')}</p>

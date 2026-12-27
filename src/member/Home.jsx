@@ -4,7 +4,9 @@ import { State, useLoad, useWords } from '../lib/kit.jsx';
 import City, { OPEN } from '../parts/Cities.jsx';
 import { STATUS } from '../lib/say.js';
 import { owes, useOffers } from './data.js';
-import OfferPage, { OfferCard, useKept } from './Offer.jsx';
+import { personalOpportunities, profileCity, selectOffers } from './matching.js';
+import OfferPage, { useKept } from './Offer.jsx';
+import { OwnActivity, OwnOpportunities } from './Activity.jsx';
 import { Cover, Days, Seats } from './pieces.jsx';
 import { gate } from './server.js';
 import { looking } from './Explore.jsx';
@@ -36,18 +38,19 @@ function Owed({ rows }) {
 export function BloggerHome({ me }) {
   const { t, n, time, comma } = useWords();
   const { say, go } = useApp();
-  const load = useOffers();
-  const [city, setCity] = useState(OPEN[0]);
+  const load = useOffers(me);
+  const [city, setCity] = useState(() => profileCity(me, OPEN));
   const [open, setOpen] = useState(null);
-  const [kept, flip] = useKept();
+  const [kept, flip] = useKept(me.id);
   const [busy, setBusy] = useState(false);
   const x = load.data;
-  const offers = x?.offers || [];
+  const offers = selectOffers(x?.offers || [], { city, hide: true });
+  const forYou = personalOpportunities(me, offers, city);
   const next = (x?.invites || [])
-    .filter((v) => HELD.includes(v.status) && new Date(v.campaign.ends_at) > new Date())
+    .filter((v) => HELD.includes(v.status) && new Date(v.campaign?.ends_at) > new Date())
     .sort((a, b) => (a.campaign.starts_at < b.campaign.starts_at ? -1 : 1))[0];
   const see = (what) => {
-    looking.set(what);
+    looking.set({ ...what, city, owner: me.id });
     go('/blogger/explore');
   };
   const confirm = async () => {
@@ -57,7 +60,7 @@ export function BloggerHome({ me }) {
     say(error || 'حضورت تأیید شد.');
     load.again();
   };
-  if (open) return <OfferPage o={open} id="Blogger" owed={x.owed} kept={kept.includes(open.key)} onKeep={() => flip(open.key)} onClose={() => setOpen(null)} onDone={load.again} />;
+  if (open && x && forYou.some(o => o.key === open.key)) return <OfferPage o={forYou.find(o => o.key === open.key)} id="Blogger" owed={x.owed} kept={kept.includes(open.key)} onKeep={() => flip(open.key)} onClose={() => setOpen(null)} onDone={load.again} />;
   return (
     <Shell
       id="Blogger"
@@ -84,6 +87,7 @@ export function BloggerHome({ me }) {
         ))}
       </div>
       <State from={load} />
+      <OwnActivity me={me} snapshot={x} />
       {x && <Owed rows={x.invites.filter(owes)} />}
       {next && (
         <section className="next-card">
@@ -124,20 +128,7 @@ export function BloggerHome({ me }) {
           })}
         </div>
       </section>
-      <section className="for-you">
-        <div className="more-head">
-          <h2>{t('برای تو')}</h2>
-          <Link to="/blogger/explore" className="inline">
-            {t('همه آفرها')}
-          </Link>
-        </div>
-        <div className="slide">
-          {offers.slice(0, 6).map((o) => (
-            <OfferCard key={o.key} o={o} kept={kept.includes(o.key)} onKeep={() => flip(o.key)} onOpen={() => setOpen(o)} />
-          ))}
-        </div>
-        {x && !offers.length && <p className="state">{t('فعلاً آفری نیست. هر آفر از یک هفته قبل اینجا می‌آید.')}</p>}
-      </section>
+      <OwnOpportunities me={me} snapshot={x} city={city} kept={kept} onKeep={flip} onOpen={setOpen} onExplore={() => looking.set({ city, owner: me.id })} />
     </Shell>
   );
 }

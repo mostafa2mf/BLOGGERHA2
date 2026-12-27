@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import { Shell, useApp } from '../lib/app.jsx';
 import { Chips, Facts, Reason, State, useLoad, useWords } from './kit.jsx';
 import List, { Case, plain } from '../parts/Visits.jsx';
-import { act, run } from './server.js';
+import { act, run, useBoss } from './server.js';
+import MatchingPanel, { MatchingAllowed } from './MatchingPanel.jsx';
 
 /** Collaborations and everything between a blogger and a business that needs the office. */
 export default function Visits() {
   const { t, n } = useWords();
   const [part, setPart] = useState('list');
+  const matching = MatchingAllowed(useBoss());
+  const { lang } = useApp();
   const more = useLoad(extras, part);
   const { again } = more;
   useEffect(() => {
@@ -23,11 +26,12 @@ export default function Visits() {
         options={[
           ['list', 'همکاری‌ها'],
           ['ops', `${t('پرونده و اعتراض')}${todo ? ' ' + n(todo) : ''}`],
+          ...(matching ? [['matching', lang === 'en' ? 'Suggested bloggers' : 'تطبیق بلاگرها']] : []),
         ]}
-        value={part}
+        value={part === 'matching' && !matching ? 'list' : part}
         onPick={setPart}
       />
-      <div className="under">{part === 'list' ? <List role="ADMIN" /> : <Ops x={x} more={more} />}</div>
+      <div className="under">{part === 'matching' && matching ? <MatchingPanel /> : part === 'ops' ? <Ops x={x} more={more} /> : <List role="ADMIN" />}</div>
     </Shell>
   );
 }
