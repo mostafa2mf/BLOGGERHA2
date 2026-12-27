@@ -15,7 +15,7 @@ const read = async (source, w, h) => {
 };
 
 /** Checks a guest in by camera, by a photo of the pass, or by its six digits. */
-export default function Scan({ campaign, guests, here, onGuest, onClose }) {
+export default function Scan({ guests, onGuest, onClose }) {
   const { t } = useApp();
   const video = useRef(null);
   const stream = useRef(null);
@@ -30,13 +30,13 @@ export default function Scan({ campaign, guests, here, onGuest, onClose }) {
     stream.current = null;
     setOn(false);
   };
-  const take = (text) => {
-    const r = readPass(text, campaign, guests, here);
+  const take = async (text) => {
+    const r = readPass(text, guests);
     if (r.bad) return setNote({ bad: true, text: r.bad });
     stop();
     setCode('');
-    onGuest(r.name);
-    return setNote({ name: r.name });
+    const problem = await onGuest(r.guest);
+    return setNote(problem ? { bad: true, text: problem } : { name: r.guest.name });
   };
   latest.current = take;
   useEffect(() => () => stream.current?.getTracks().forEach((x) => x.stop()), []);

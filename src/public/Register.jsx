@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon, Link, art, useApp, useBack, useSpace, Pic } from '../lib/app.jsx';
+import { Icon, Link, Logo, art, useApp, useBack, useSpace, Pic } from '../lib/app.jsx';
 import { fa } from '../lib/text.js';
-import { join, live } from '../lib/server.js';
+import { join } from '../lib/server.js';
+import { NEXT, OPEN } from '../parts/Cities.jsx';
 import { Switch } from '../parts/Profile.jsx';
 import Frame from './Frame.jsx';
 import Field, { Password } from './Field.jsx';
 import { RULES, betterMail, latin, mailOk, makePassword, pageOk, passOk, showPhone, strength, toPage, toPhone, weakness } from './check.js';
 
-export const EMPTY = { person: '', name: '', phone: '', email: '', page: '', fans: '', city: '', other: false, kind: '', addr: '' };
-const CITIES = ['تهران', 'مشهد', 'اصفهان', 'شیراز', 'تبریز', 'کرج', 'قم', 'اهواز', 'رشت', 'ساری', 'کرمان', 'یزد', 'کیش', 'قشم', 'شهر دیگر'];
+export const EMPTY = { person: '', name: '', phone: '', email: '', page: '', fans: '', city: OPEN[0], kind: '', addr: '' };
+/** Followers a blogger needs to join. The server checks it again. */
+const LEAST = 150000;
+const LAST = 4;
 const KINDS = {
   blogger: [
     ['غذا و کافه', 'cafe'],
     ['سفر', 'hotel'],
     ['زیبایی', 'beauty'],
-    ['شیرینی', 'pastry'],
+    ['سبک زندگی', 'rose'],
   ],
   business: [
     ['کافه و رستوران', 'table'],
@@ -33,20 +36,25 @@ function check(role, step, f, pass, again, agree, easy) {
     const who = blogger ? 'name' : 'person';
     if (f[who].trim().length < 2) e[who] = blogger ? 'نامت را بنویس.' : 'نام مدیر را بنویسید.';
     if (!/^9\d{9}$/.test(f.phone)) e.phone = 'شماره کامل نیست، مثلاً ۰۹۱۲۳۴۵۶۷۸۹';
+  }
+  if (step === 1) {
     if (!mailOk(f.email)) e.email = 'ایمیل کامل نیست، مثلاً name@example.com';
     if (!passOk(pass)) e.pass = 'رمز هنوز هر سه شرط پایین را ندارد.';
     else if (easy) e.pass = easy;
     if (!again || again !== pass) e.again = 'با رمز بالا یکی نیست.';
   }
-  if (step === 1) {
+  if (step === 2) {
     if (!blogger && f.name.trim().length < 2) e.name = 'نام مجموعه را بنویسید.';
     if (!f.kind) e.kind = 'یک دسته انتخاب کن.';
-    if (!f.city.trim()) e.city = f.other ? 'نام شهر را بنویس.' : 'شهر را انتخاب کن.';
+    if (!f.city.trim()) e.city = 'شهر را انتخاب کن.';
+  }
+  if (step === 3) {
     if (!pageOk(f.page)) e.page = 'شناسه یا لینک صفحه را بنویس.';
     if (blogger && !(Number(f.fans) > 0)) e.fans = 'تعداد فالوور را با عدد بنویس.';
-    if (!blogger && !f.addr.trim()) e.addr = 'نشانی را بنویسید.';
+    else if (blogger && Number(f.fans) < LEAST) e.fans = 'عضویت بلاگر از ۱۵۰ هزار فالوور شروع می‌شود.';
+    if (!blogger && f.addr.trim().length < 5) e.addr = 'نشانی را بنویسید.';
   }
-  if (step === 2 && !agree) e.agree = 'برای ثبت‌نام، قوانین را بپذیر.';
+  if (step === LAST && !agree) e.agree = 'برای ثبت‌نام، قوانین را بپذیر.';
   return e;
 }
 
@@ -72,8 +80,9 @@ export default function Register({ role }) {
   const human = s.role === 'business' ? old.person : old.name;
   const f = same
     ? old
-    : { ...EMPTY, [blogger ? 'name' : 'person']: human, phone: old.phone, email: old.email, city: old.city, other: old.other };
-  const step = pass && same ? s.step : 0;
+    : { ...EMPTY, [blogger ? 'name' : 'person']: human, phone: old.phone, email: old.email, city: old.city };
+  // the password is never kept, so a form opened again starts before it
+  const step = !same ? 0 : pass ? s.step : Math.min(s.step, 1);
   const easy = weakness(pass, [f.name, f.person, f.email, f.phone, f.page]);
   const faults = check(role, step, f, pass, again, agree, easy);
   const write = (patch) => set({ role, step, f: { ...f, ...patch } });
@@ -116,17 +125,15 @@ export default function Register({ role }) {
       requestAnimationFrame(() => setTried(true));
       return;
     }
-    if (step < 2) move(step + 1);
+    if (step < LAST) move(step + 1);
     else {
-      if (live) {
-        setBusy(true);
-        setRefused('');
-        const { error } = await join(role, f, pass);
-        setBusy(false);
-        if (error) {
-          setRefused(error);
-          return;
-        }
+      setBusy(true);
+      setRefused('');
+      const { error } = await join(role, f, pass);
+      setBusy(false);
+      if (error) {
+        setRefused(error);
+        return;
       }
       set({ role, f, step: 0, sent: true, mailed: false });
       setPass('');
@@ -151,7 +158,7 @@ export default function Register({ role }) {
       ],
     ],
     [
-      1,
+      2,
       'معرفی',
       [
         !blogger && ['نام مجموعه', f.name],
@@ -163,40 +170,51 @@ export default function Register({ role }) {
     ],
   ];
   const TITLES = [
-    [blogger ? 'اول، حسابت را بساز' : 'اول، حساب مدیر را بسازید', 'اطلاعات تماس فقط برای تیم بلاگرهاست و به دیگران نشان داده نمی‌شود.'],
-    blogger
-      ? ['حالا خودت را معرفی کن', 'کسب‌وکارها با همین اطلاعات انتخابت می‌کنند.']
-      : ['مجموعه‌تان را معرفی کنید', 'بلاگرها همین اطلاعات را کنار دعوت می‌بینند.'],
+    [blogger ? 'با اسمت شروع کنیم' : 'با اسم مدیر شروع کنیم', 'شماره و ایمیل فقط پیش تیم بلاگرها می‌ماند.'],
+    ['کلید داشبوردت را بساز', 'بعد از تأیید مدیر، با همین ایمیل و رمز وارد می‌شوی.'],
+    blogger ? ['بیشتر چه می‌سازی؟', 'آفرها با دسته و شهر تو جور می‌شوند.'] : ['مجموعه‌تان را معرفی کنید', 'بلاگرها همین نام را کنار آفر می‌بینند.'],
+    blogger ? ['صفحه‌ات را نشان بده', 'مدیر صفحه‌ات را می‌بیند و جواب می‌دهد.'] : ['کجا پیدایتان کنیم؟', 'نشانی برای مهمان پذیرفته‌شده نمایش داده می‌شود.'],
     ['یک نگاه آخر', 'اگر چیزی اشتباه است، همین‌جا ویرایش کن.'],
   ];
 
   return (
-    <Frame title={blogger ? 'ثبت‌نام بلاگر' : 'ثبت‌نام کسب‌وکار'} plain>
-      <div className="join" data-role={role}>
+    <Frame title={blogger ? 'ثبت‌نام بلاگر' : 'ثبت‌نام کسب‌وکار'} plain stage>
+      <div className="join on-stage" data-role={role}>
+        <aside aria-label={t('پیش‌نمایش کارت عضویت')}>
+          <div className="member-card">
+            <Pic src={art[kind ? kind[1] : blogger ? 'rose' : 'table']} alt="" />
+            <span className="card-top">
+              <Logo />
+              <small>{t(blogger ? 'بلاگر' : 'کسب‌وکار')}</small>
+            </span>
+            <strong dir="auto">{f.name.trim() || t(blogger ? 'نام تو' : 'نام مجموعه')}</strong>
+            <span className="card-foot">
+              <span dir="auto">{[t(kind?.[0] || ''), t(f.city.trim())].filter(Boolean).join(lang === 'fa' ? '، ' : ', ')}</span>
+              <bdi>{blogger ? fans : f.page && '@' + f.page}</bdi>
+            </span>
+          </div>
+        </aside>
         <form ref={form} onSubmit={next} noValidate>
-          <div className="sides-switch full" role="group" aria-label={t('برای چه کسی؟')}>
+          <div className="who" role="group" aria-label={t('برای چه کسی؟')}>
             {['blogger', 'business'].map((r) => (
               <Link key={r} to={'/register/' + r} aria-current={r === role ? 'page' : undefined}>
-                <Icon name={r === 'blogger' ? 'user' : 'shop'} />
-                {t(r === 'blogger' ? 'بلاگر' : 'کسب‌وکار')}
+                {t(r === 'blogger' ? 'بلاگرم' : 'کسب‌وکار دارم')}
               </Link>
             ))}
           </div>
-          <ol className="track">
-            {['حساب', 'معرفی', 'مرور'].map((name, i) => (
-              <li key={name} aria-current={i === step ? 'step' : undefined} className={i <= step ? 'on' : undefined}>
-                <button type="button" disabled={i >= step} onClick={() => move(i)}>
-                  {t(name)}
-                </button>
-              </li>
-            ))}
-          </ol>
           <div className="lede">
             <h1 ref={head} tabIndex={-1}>
               {t(TITLES[step][0])}
             </h1>
             <p>{t(TITLES[step][1])}</p>
           </div>
+          <ol className="dash" aria-label={t('مرحله')}>
+            {Array.from({ length: LAST + 1 }, (_, i) => (
+              <li key={i} aria-current={i === step ? 'step' : undefined} className={i <= step ? 'on' : undefined}>
+                <button type="button" disabled={i >= step} onClick={() => move(i)} aria-label={`${t('مرحله')} ${lang === 'fa' ? fa(i + 1) : i + 1}`} />
+              </li>
+            ))}
+          </ol>
 
           {step === 0 && (
             <>
@@ -221,6 +239,11 @@ export default function Register({ role }) {
                 shown={showPhone(f.phone)}
                 {...bind('phone', toPhone)}
               />
+            </>
+          )}
+
+          {step === 1 && (
+            <>
               <Field
                 label="ایمیل"
                 icon="mail"
@@ -313,13 +336,13 @@ export default function Register({ role }) {
             </>
           )}
 
-          {step === 1 && (
+          {step === 2 && (
             <>
               {!blogger && (
                 <Field label="نام مجموعه" icon="shop" autoComplete="organization" maxLength={60} enterKeyHint="next" {...bind('name')} />
               )}
               <fieldset className="kinds">
-                <legend>{t(blogger ? 'بیشتر درباره چه می‌سازی؟' : 'نوع مجموعه')}</legend>
+                <legend>{t('دسته')}</legend>
                 <div>
                   {KINDS[role].map(([name, pic]) => (
                     <button
@@ -339,16 +362,16 @@ export default function Register({ role }) {
               <Field
                 label="شهر"
                 icon="pin"
-                options={CITIES}
+                options={[...OPEN, ...NEXT]}
+                off={NEXT}
+                hint="فعلاً تهران فعال است. شهرهای دیگر به‌زودی باز می‌شوند."
                 {...bind('city')}
-                value={f.other ? 'شهر دیگر' : f.city}
-                error={!f.other && tried && faults.city}
-                ok={!f.other && !!f.city}
-                onChange={(e) =>
-                  e.target.value === 'شهر دیگر' ? write({ other: true, city: '' }) : write({ other: false, city: e.target.value })
-                }
               />
-              {f.other && <Field label="نام شهر" icon="pin" autoComplete="address-level2" enterKeyHint="next" {...bind('city')} />}
+            </>
+          )}
+
+          {step === 3 && (
+            <>
               <Field
                 label="صفحه اینستاگرام"
                 icon="cam"
@@ -368,7 +391,8 @@ export default function Register({ role }) {
                   icon="bars"
                   inputMode="numeric"
                   dir="ltr"
-                  placeholder="25,000"
+                  placeholder="150,000"
+                  hint="عضویت بلاگر از ۱۵۰ هزار فالوور شروع می‌شود."
                   enterKeyHint="go"
                   shown={f.fans && count}
                   {...bind('fans', (x) => latin(x).replace(/\D/g, '').replace(/^0+/, '').slice(0, 9))}
@@ -385,7 +409,7 @@ export default function Register({ role }) {
             </>
           )}
 
-          {step === 2 && (
+          {step === LAST && (
             <>
               {review.map(([at, name, rows]) => (
                 <section key={name} className="review">
@@ -439,26 +463,13 @@ export default function Register({ role }) {
               </button>
             )}
             <button type="submit" className="cta" disabled={busy} aria-busy={busy}>
-              {t(busy ? 'در حال فرستادن' : step === 2 ? 'ثبت‌نام' : 'ادامه')}
+              {t(busy ? 'در حال فرستادن' : step === LAST ? 'ثبت‌نام' : 'ادامه')}
             </button>
           </div>
           <p className="switch">
             {t('حساب داری؟')} <Link to={'/login/' + role}>{t('وارد شو')}</Link>
           </p>
         </form>
-
-        <aside aria-label={t('پیش‌نمایش کارت عضویت')}>
-          <div className="pass">
-            <Pic src={art[kind ? kind[1] : blogger ? 'rose' : 'table']} alt="" />
-            <strong dir="auto">{f.name.trim() || t(blogger ? 'نام تو' : 'نام مجموعه')}</strong>
-            <span>{t(kind?.[0]) || t(blogger ? 'بلاگر' : 'کسب‌وکار')}</span>
-            <span dir="auto">
-              {[t(f.city.trim()), blogger ? fans && `${fans} ${t('فالوور')}` : f.addr.trim()]
-                .filter(Boolean)
-                .join(lang === 'fa' ? '، ' : ', ') || '\u00a0'}
-            </span>
-          </div>
-        </aside>
       </div>
     </Frame>
   );

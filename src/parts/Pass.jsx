@@ -1,6 +1,6 @@
 import qrcode from 'qrcode-generator';
 import { Sheet, useApp } from '../lib/app.jsx';
-import { codeOf, payload } from '../lib/pass.js';
+import { codeOf } from '../lib/pass.js';
 import { fa } from '../lib/text.js';
 
 export function Qr({ text, label }) {
@@ -20,20 +20,20 @@ export function Qr({ text, label }) {
 }
 
 /** The guest's entry pass for one visit. */
-export default function Pass({ campaign, guest, title, when, where, used, onClose }) {
+export default function Pass({ id, title, when, where, text, onClose }) {
   const { t } = useApp();
-  const code = codeOf(campaign, guest);
+  const code = codeOf(id);
   return (
     <Sheet label={t('کارت ورود')} onClose={onClose}>
       <div className="pass-sheet">
         <h2>{t(title)}</h2>
-        <p>{t(when)}</p>
+        <p>{when}</p>
         <p>{t(where)}</p>
-        <Qr text={payload(campaign, guest)} label={t('کد QR ورود')} />
+        <Qr text={text} label={t('کد QR ورود')} />
         <strong className="digits" dir="ltr">
           {t(fa(code.slice(0, 3) + ' ' + code.slice(3)))}
         </strong>
-        <p role="status">{t(used ? 'ورودت ثبت شد. خوش بگذرد.' : 'هنگام رسیدن، همین صفحه را به مجموعه نشان بده.')}</p>
+        <p>{t('هنگام رسیدن، همین صفحه را به مجموعه نشان بده.')}</p>
       </div>
     </Sheet>
   );

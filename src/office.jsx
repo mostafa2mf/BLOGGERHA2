@@ -1,9 +1,8 @@
-import { lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useEffect, useMemo, useState } from 'react';
 import { Office, useApp } from './lib/app.jsx';
 import Landing from './office/Landing.jsx';
 import Login from './office/Login.jsx';
 import NotFound from './screens/NotFound.jsx';
-import { connect } from './office/sample.js';
 import { act, check, leave, picture, run, sectionsOf, sound, useBoss } from './office/server.js';
 
 // The rooms are not part of the members' site. The sample opens the same rooms with invented people.
@@ -20,14 +19,7 @@ function room(id, path) {
 }
 
 function Signed({ boss, id, Real }) {
-  const { path, spaces, setSpaces } = useApp();
-  // the sample desk also shows what was sent from the sample site on this device
-  const all = useRef(spaces);
-  all.current = spaces;
-  connect({
-    get: () => all.current,
-    log: (x) => setSpaces((old) => ({ ...old, admin: { ...old.admin, log: [...(old.admin?.log || []), x] } })),
-  });
+  const { path } = useApp();
   const [badges, setBadges] = useState({});
   const sections = useMemo(() => sectionsOf(boss.me), [boss.me]);
   const desk = sections.includes('Admin');

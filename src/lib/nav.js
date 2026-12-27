@@ -11,13 +11,13 @@ export const NAV = {
       {
         id: 'Explore',
         icon: 'look',
-        label: 'فرصت‌ها',
+        label: 'آفرها',
         to: '/blogger/explore',
       },
       {
         id: 'Invites',
-        icon: 'env',
-        label: 'دعوت‌ها',
+        icon: 'date',
+        label: 'قرارها',
         to: '/blogger/invites',
       },
       {
@@ -33,20 +33,6 @@ export const NAV = {
         to: '/blogger/profile',
       },
     ],
-    notes: [
-      {
-        text: 'ساعت قرار باغ انار عوض شد. دوباره تأیید کن.',
-        to: '/blogger/invites',
-      },
-      {
-        text: 'پشتیبانی به پیامت جواب داد.',
-        to: '/blogger/messages',
-      },
-      {
-        text: 'دو عکس تا پایان ریویوی هتل ساحل مانده.',
-        to: '/blogger/invites',
-      },
-    ],
   },
   business: {
     items: [
@@ -59,13 +45,13 @@ export const NAV = {
       {
         id: 'Campaigns',
         icon: 'flag',
-        label: 'کمپین‌ها',
+        label: 'آفرها',
         to: '/business/campaigns',
       },
       {
         id: 'NewCampaign',
         icon: 'plus',
-        label: 'کمپین تازه',
+        label: 'آفر تازه',
         to: '/business/campaigns/new',
       },
       {
@@ -79,16 +65,6 @@ export const NAV = {
         icon: 'user',
         label: 'پروفایل',
         to: '/business/profile',
-      },
-    ],
-    notes: [
-      {
-        text: 'چهار بلاگر برای صبحانه آخر هفته درخواست داده‌اند.',
-        to: '/business',
-      },
-      {
-        text: 'ثبت حضور عصرانه پاییزی تا امشب باز است.',
-        to: '/business/campaigns',
       },
     ],
   },
@@ -129,16 +105,6 @@ export const NAV = {
         icon: 'hist',
         label: 'تاریخچه',
         to: '/admin/logs',
-      },
-    ],
-    notes: [
-      {
-        text: 'پرونده شام افتتاح دو روز است در صف مانده.',
-        to: '/admin/desk',
-      },
-      {
-        text: 'ترانه سپهری سه ساعت است منتظر پاسخ است.',
-        to: '/admin/messages',
       },
     ],
   },

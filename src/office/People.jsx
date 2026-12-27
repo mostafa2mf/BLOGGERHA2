@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Shell, Split, useApp, useBack } from '../lib/app.jsx';
+import { Icon, Shell, Split, useApp, useBack } from '../lib/app.jsx';
 import Export from '../parts/Export.jsx';
 import { Switch } from '../parts/Profile.jsx';
 import { Memos, openTalk } from './Chats.jsx';
 import { Chips, Facts, Pages, Reason, Row, Search, Shots, State, useCalmText, useLoad, useWords } from './kit.jsx';
+import AddMember from './AddMember.jsx';
 import { act, look, run } from './server.js';
 
 const GROUP = [
@@ -12,7 +13,7 @@ const GROUP = [
   ['BUSINESS', 'کسب‌وکار'],
   ['STAFF', 'کارکنان'],
 ];
-export const STATUS = { ACTIVE: 'فعال', PENDING: 'منتظر تأیید', REJECTED: 'برگشته یا رد شده', BLOCKED: 'مسدود', DELETED: 'حذف‌شده' };
+export const STATUS = { ACTIVE: 'فعال', PENDING: 'منتظر تأیید', REJECTED: 'برگشته یا رد شده', BLOCKED: 'غیرفعال', DELETED: 'حذف‌شده' };
 const RIGHTS = { approvals: 'تأییدها', messages: 'پیام‌ها', management: 'مدیریت اعضا', analytics: 'آمار' };
 const INVITE = {
   REQUESTED: 'درخواست داده',
@@ -70,9 +71,17 @@ export default function People({ me }) {
   const decide = (next, reason, words) => go('decision', { kind: 'user', status: next, reason }, words);
   const d = cur?.details || {};
   const boss = me.role === 'ADMIN';
+  const [adding, setAdding] = useState(false);
 
   return (
     <Shell id="Members" sub={t('اعضا و کارکنان')} title={t('اعضا و کارکنان')}>
+      {boss && (
+        <button type="button" className="cta add-one" onClick={() => setAdding(true)}>
+          <Icon name="plus" />
+          {t('افزودن بلاگر یا کسب‌وکار')}
+        </button>
+      )}
+      {adding && <AddMember onClose={() => setAdding(false)} onDone={list.again} />}
       <div className="tools-row">
         <Search label="جستجوی نام یا ایمیل" value={text} onChange={setText} />
         <Chips label="گروه" options={GROUP} value={role} onPick={setRole} />
@@ -198,12 +207,12 @@ export default function People({ me }) {
                 )}
                 {member && cur.status === 'ACTIVE' && (
                   <button type="button" className="ghost no" onClick={() => setMode('BLOCKED')}>
-                    {t('مسدود کردن')}
+                    {t('غیرفعال کردن')}
                   </button>
                 )}
                 {member && ['BLOCKED', 'REJECTED', 'PENDING'].includes(cur.status) && (
                   <button type="button" className="cta" disabled={busy} onClick={() => decide('ACTIVE', '', 'حساب فعال شد.')}>
-                    {t(cur.status === 'BLOCKED' ? 'باز کردن حساب' : 'فعال کردن')}
+                    {t(cur.status === 'BLOCKED' ? 'فعال کردن دوباره' : 'فعال کردن')}
                   </button>
                 )}
                 {member && boss && (
@@ -220,26 +229,26 @@ export default function People({ me }) {
                       go(
                         'staff_update',
                         { status: cur.status === 'BLOCKED' ? 'ACTIVE' : 'BLOCKED', permissions: cur.permissions || [] },
-                        cur.status === 'BLOCKED' ? 'حساب فعال شد.' : 'مسدود شد.',
+                        cur.status === 'BLOCKED' ? 'حساب فعال شد.' : 'غیرفعال شد.',
                       )
                     }
                   >
-                    {t(cur.status === 'BLOCKED' ? 'باز کردن حساب' : 'مسدود کردن')}
+                    {t(cur.status === 'BLOCKED' ? 'فعال کردن دوباره' : 'غیرفعال کردن')}
                   </button>
                 )}
               </div>
             )}
             {mode && (
               <Reason
-                title={mode === 'BLOCKED' ? 'دلیل مسدود کردن چیست؟' : 'دلیل حذف چیست؟ تا بازیابی، در سطل می‌ماند.'}
+                title={mode === 'BLOCKED' ? 'دلیل غیرفعال کردن چیست؟' : 'دلیل حذف چیست؟ تا بازیابی، در سطل می‌ماند.'}
                 quick={
                   mode === 'BLOCKED'
                     ? ['بی‌احترامی به طرف مقابل', 'حاضر نشدن بدون خبر', 'اطلاعات نادرست']
                     : ['درخواست خود عضو', 'حساب تکراری']
                 }
                 danger
-                action={mode === 'BLOCKED' ? 'مسدود کردن' : 'حذف'}
-                onSend={(r) => decide(mode, r, mode === 'BLOCKED' ? 'مسدود شد.' : 'حذف شد.')}
+                action={mode === 'BLOCKED' ? 'غیرفعال کردن' : 'حذف'}
+                onSend={(r) => decide(mode, r, mode === 'BLOCKED' ? 'غیرفعال شد.' : 'حذف شد.')}
                 onClose={() => setMode(null)}
               />
             )}

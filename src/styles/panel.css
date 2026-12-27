@@ -48,7 +48,7 @@
   color: var(--ink);
   font-weight: 700;
 }
-.skip:focus {
+.skip:focus-visible {
   top: 12px;
 }
 main:focus {

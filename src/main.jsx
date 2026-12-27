@@ -8,6 +8,7 @@ import './styles/panel.css';
 import './styles/forms.css';
 import './styles/look.css';
 import './styles/office.css';
+import './styles/member.css';
 import App from './App.jsx';
 import site from './site.jsx';
 import { firstLang } from './lib/app.jsx';

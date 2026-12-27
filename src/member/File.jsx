@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Shell, useApp, useSignOut } from '../lib/app.jsx';
+import { Icon, Shell, useApp, useSignOut } from '../lib/app.jsx';
 import { Facts, State, useLoad, useWords } from '../lib/kit.jsx';
-import { newPassword } from '../lib/server.js';
+import { faceReady, faceSave, newPassword } from '../lib/server.js';
 import { Password } from '../public/Field.jsx';
 import { latin, pageOk, passOk, showPhone, toPage, toPhone, weakness } from '../public/check.js';
 import { Switch } from '../parts/Profile.jsx';
 import Photos from './Photos.jsx';
-import { check, gate, leave } from './server.js';
-import { KINDS } from './words.js';
+import { check, gate, leave, useMember } from './server.js';
+import { Cover } from './pieces.jsx';
+import { KINDS, LEAST } from './words.js';
 
 const local = (phone = '') => toPhone(phone);
 const formOf = (me) => ({
@@ -41,7 +42,7 @@ export default function File({ me }) {
     (f.city.trim().length < 2 && 'شهر را بنویس.') ||
     (!/^9\d{9}$/.test(toPhone(f.phone)) && 'شماره موبایل ایران را کامل بنویس.') ||
     (blogger && !pageOk(toPage(f.page)) && 'شناسه اینستاگرام درست نیست.') ||
-    (blogger && !/^\d{1,10}$/.test(latin(String(f.followers))) && 'تعداد فالوور را با عدد بنویس.') ||
+    (blogger && !(Number(latin(String(f.followers))) >= LEAST) && 'عضویت بلاگر از ۱۵۰ هزار فالوور شروع می‌شود.') ||
     (!blogger && f.brand.trim().length < 2 && 'نام مجموعه را بنویس.') ||
     (!blogger && f.address.trim().length < 5 && 'نشانی را کامل بنویس.');
   const save = async () => {
@@ -70,7 +71,8 @@ export default function File({ me }) {
     </label>
   );
   return (
-    <Shell id={blogger ? 'BloggerProfile' : 'BusinessProfile'} sub={t('پروفایل و امنیت')} title={me.name}>
+    <Shell id={blogger ? 'BloggerProfile' : 'BusinessProfile'} cover={<Cover path={me.images?.[0]} name={blogger ? 'rose' : 'cafe'} />} sub={t(blogger ? 'بلاگر' : 'کسب‌وکار')} title={t(blogger ? me.name : me.details?.brand || me.name)}>
+      {blogger && <Start me={me} />}
       <div className="profile">
         <div>
           <section>
@@ -185,6 +187,11 @@ function Safety({ me, onOut }) {
   const [open, setOpen] = useState(false);
   const [pass, setPass] = useState('');
   const [busy, setBusy] = useState(false);
+  const { sample } = useMember();
+  const [face, setFace] = useState(false);
+  useEffect(() => {
+    if (!sample) faceReady().then(setFace);
+  }, [sample]);
   const weak = pass && (weakness(pass, [me.name, me.email, me.details?.phone]) || (!passOk(pass) && 'دست‌کم ۱۲ کاراکتر با حروف کوچک و بزرگ انگلیسی و عدد.'));
   return (
     <section>
@@ -207,7 +214,7 @@ function Safety({ me, onOut }) {
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
-            const { error } = await newPassword(pass);
+            const { error } = sample ? {} : await newPassword(pass);
             setBusy(false);
             say(error || 'رمز عوض شد.');
             if (!error) {
@@ -227,6 +234,21 @@ function Safety({ me, onOut }) {
             </button>
           </div>
         </form>
+      )}
+      {face && (
+        <div className="line">
+          <span>{t('ورود با Face ID یا اثر انگشت')}</span>
+          <button
+            type="button"
+            className="ghost"
+            onClick={async () => {
+              const { error } = await faceSave();
+              say(error || 'از این به بعد با چهره یا اثر انگشت هم وارد می‌شوی.');
+            }}
+          >
+            {t('فعال کردن')}
+          </button>
+        </div>
       )}
       <div className="line">
         <span>{t('همین دستگاه')}</span>
@@ -344,5 +366,38 @@ function Proof({ me }) {
         </>
       )}
     </section>
+  );
+}
+
+/** Three steps for a new member. It leaves once they are done. */
+function Start({ me }) {
+  const { t, n } = useWords();
+  const proof = useLoad(() => gate.run('quality_v1', { op: 'my_proof' }), 'once');
+  const asked = useLoad(() => gate.act('collaborations', { filter: 'ALL' }), 'once');
+  if (!proof.data && proof.busy) return null;
+  const steps = [
+    ['یک عکس پروفایل بگذار', me.images?.length > 0],
+    ['صفحه اینستاگرامت را تأیید کن', !!proof.data?.verified],
+    ['اولین آفرت را بخواه', asked.data?.total > 0],
+  ];
+  const did = steps.filter(([, ok]) => ok).length;
+  if (did === 3) return null;
+  return (
+    <details className="fold">
+      <summary>
+        {t('سه قدم برای شروع')}
+        <span className="muted">
+          {n(did)} / {n(3)}
+        </span>
+      </summary>
+      <ul className="ticks">
+        {steps.map(([name, ok]) => (
+          <li key={name} className={ok ? undefined : 'todo'}>
+            <Icon name={ok ? 'tick' : 'dot'} size={20} />
+            {t(name)}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

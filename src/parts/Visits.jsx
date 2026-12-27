@@ -2,17 +2,14 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { Icon, Office, Split, useApp, useBack } from '../lib/app.jsx';
 import { Chips, Facts, Pages, Reason, Row, Search, Shots, State, useCalmText, useLoad, useWords } from '../lib/kit.jsx';
 import { smaller } from '../lib/media.js';
+import { CASE, STATUS, WORK } from '../lib/say.js';
+import { payload } from '../lib/pass.js';
+import { Cover } from '../member/pieces.jsx';
+import AddToCalendar from './Calendar.jsx';
+import Pass from './Pass.jsx';
 
-export const STATUS = {
-  REQUESTED: 'در انتظار بررسی',
-  WAITLIST: 'در فهرست انتظار',
-  APPROVED: 'منتظر تأیید بلاگر',
-  RECONFIRM: 'منتظر تأیید دوباره',
-  CONFIRMED: 'قطعی',
-  REJECTED: 'رد شد',
-  CANCELLED: 'لغو شد',
-  ATTENDED: 'حضور ثبت شد',
-};
+export { CASE, STATUS, WORK };
+
 const RESULT = { PENDING: 'در حال بررسی', APPROVED: 'تأیید شد', REJECTED: 'رد شد', CHANGES: 'نیاز به اصلاح' };
 const EVENT = {
   INVITE_REQUESTED: 'درخواست فرستاده شد',
@@ -34,8 +31,15 @@ const EVENT = {
   CASE_UPDATED: 'پرونده به‌روز شد',
   CASE_RESOLVED: 'پرونده بسته شد',
 };
-export const WORK = { stories: 'استوری', reels: 'ریلز', posts: 'پست' };
-export const CASE = { NO_SHOW: 'نیامدن بلاگر', VENUE_ISSUE: 'مشکل در محل', CONTENT: 'اختلاف درباره محتوا', OTHER: 'موضوع دیگر' };
+const done = (v) => ['PENDING', 'APPROVED'].includes(v.review?.status);
+/** A blogger's way through a visit: each step holds what waits there. */
+const STEPS = [
+  ['ask', 'clock', 'منتظر مدیر', (v) => ['REQUESTED', 'WAITLIST'].includes(v.status)],
+  ['yes', 'tick', 'تأیید کن', (v) => ['APPROVED', 'RECONFIRM'].includes(v.status)],
+  ['go', 'pin', 'برو', (v) => v.status === 'CONFIRMED'],
+  ['send', 'cam', 'عکس بفرست', (v) => v.status === 'ATTENDED' && !done(v)],
+  ['end', 'hist', 'گذشته', (v) => (v.status === 'ATTENDED' && done(v)) || ['REJECTED', 'CANCELLED'].includes(v.status)],
+];
 const FILTERS = {
   ADMIN: [
     ['REQUESTED', 'درخواست‌ها'],
@@ -65,6 +69,59 @@ export const plain = (text) => (text || '').split('\n\nجزئیات برنامه
 
 /** Collaborations for the staff office, a blogger or a business. Each sees only the actions the server lets them take. */
 export default function Visits({ role, first, extra }) {
+  return role === 'BLOGGER' ? <Mine /> : <All role={role} first={first} extra={extra} />;
+}
+
+function Mine() {
+  const { t, n, time } = useWords();
+  const { act } = useContext(Office);
+  const [step, setStep] = useState('');
+  const [open, setOpen] = useState(null);
+  const [page, setPage] = useState(0);
+  const list = useLoad(() => act('collaborations', { filter: 'ALL', page }), page);
+  const all = list.data?.rows || [];
+  // the first step that waits for the blogger opens by itself
+  const now = step || ['yes', 'send', 'go', 'ask', 'end'].find((k) => all.some(STEPS.find((s) => s[0] === k)[3])) || 'ask';
+  const rows = all.filter(STEPS.find((s) => s[0] === now)[3]);
+  const cur = rows.find((r) => r.id === open) || rows[0];
+  return (
+    <>
+      <div className="steps-bar" role="group" aria-label={t('مرحله')}>
+        {STEPS.map(([k, icon, name, is]) => {
+          const count = all.filter(is).length;
+          return (
+            <button key={k} type="button" data-on={k === now} aria-label={`${t(name)} ${n(count)}`} onClick={() => setStep(k)}>
+              <Icon name={icon} size={26} />
+              <span>{t(name)}</span>
+              {count > 0 && k !== 'end' && <b className="badge">{n(count)}</b>}
+            </button>
+          );
+        })}
+      </div>
+      <Split key={now} back="همه قرارها">
+        <section aria-label={t('قرارها')} className="visit-list">
+          {rows.map((r) => (
+            <button key={r.id} type="button" className="case visit-row" aria-pressed={r === cur} onClick={() => setOpen(r.id)}>
+              <span className="face">
+                <Cover path={r.campaign.images?.[0]} />
+              </span>
+              <span>
+                <strong dir="auto">{t(r.campaign.title)}</strong>
+                <small>{time(r.campaign.starts_at)}</small>
+                <em>{t(r.completed ? 'کامل شد' : STATUS[r.status])}</em>
+              </span>
+            </button>
+          ))}
+          <State from={list} empty={!rows.length && 'در این مرحله چیزی نیست.'} />
+          <Pages page={page} more={list.data && (page + 1) * 20 < list.data.total} onGo={setPage} />
+        </section>
+        {cur && <Visit key={cur.id} id={cur.id} role="BLOGGER" seed={cur} onChange={list.again} />}
+      </Split>
+    </>
+  );
+}
+
+function All({ role, first, extra }) {
   const { t, n, time, comma } = useWords();
   const { act } = useContext(Office);
   const admin = role === 'ADMIN';
@@ -81,7 +138,7 @@ export default function Visits({ role, first, extra }) {
   return (
     <>
       <div className="tools-row">
-        <Search label={role === 'BLOGGER' ? 'جستجوی برنامه' : 'جستجوی بلاگر یا برنامه'} value={text} onChange={setText} />
+        <Search label="جستجوی بلاگر یا آفر" value={text} onChange={setText} />
         <Chips label="وضعیت" options={options} value={filter} onPick={setFilter} />
       </div>
       {extra}
@@ -92,10 +149,9 @@ export default function Visits({ role, first, extra }) {
               key={r.id}
               on={r === cur}
               onOpen={() => setOpen(r.id)}
-              name={role === 'BLOGGER' ? r.campaign.title : r.blogger.name}
-              line={(role === 'BLOGGER' ? '' : r.campaign.title + comma) + time(r.campaign.starts_at)}
+              name={t(r.blogger.name)}
+              line={t(r.campaign.title) + comma + time(r.campaign.starts_at)}
               tag={t(r.completed ? 'کامل شد' : STATUS[r.status])}
-              late={['APPROVED', 'RECONFIRM'].includes(r.status) && role === 'BLOGGER'}
             />
           ))}
           <State from={list} empty={!rows.length && 'همکاری‌ای در این دسته نیست.'} />
@@ -120,6 +176,7 @@ function Visit({ id, role, seed, onChange }) {
   const v = file.data || seed;
   const [mode, setMode] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [pass, setPass] = useState(false);
   useBack(!!mode, () => setMode(null));
   const c = v.campaign;
   const go = async (action, payload, words) => {
@@ -148,10 +205,10 @@ function Visit({ id, role, seed, onChange }) {
         {comma}
         {time(c.starts_at)}
       </p>
-      <h2 dir="auto">{mine ? c.title : v.blogger.name}</h2>
+      <h2 dir="auto">{t(mine ? c.title : v.blogger.name)}</h2>
       <Facts
         rows={[
-          ['برنامه', mine ? undefined : c.title],
+          ['آفر', mine ? undefined : c.title],
           ['زمان', `${time(c.starts_at)} - ${time(c.ends_at)}`],
           ['نشانی', `${c.city}${comma}${c.address}`],
           ['هدیه', c.offer],
@@ -189,6 +246,15 @@ function Visit({ id, role, seed, onChange }) {
               {t('بله، می‌آیم')}
             </button>
           )}
+          {mine && v.status === 'CONFIRMED' && (
+            <>
+              <button type="button" className="cta" onClick={() => setPass(true)}>
+                <Icon name="qr" />
+                {t('کارت ورود')}
+              </button>
+              <AddToCalendar title={c.title} where={`${c.city}، ${c.address}`} start={c.starts_at} />
+            </>
+          )}
           {!mine && v.status === 'CONFIRMED' && (
             <button type="button" className="cta" disabled={busy || !begun} onClick={() => move('ATTENDED', 'حضور ثبت شد.')}>
               {t(begun ? 'ثبت حضور' : 'ثبت حضور بعد از شروع')}
@@ -206,6 +272,7 @@ function Visit({ id, role, seed, onChange }) {
           )}
         </div>
       )}
+      {pass && <Pass id={id} title={c.title} when={time(c.starts_at)} where={`${c.city}${comma}${c.address}`} text={payload(id)} onClose={() => setPass(false)} />}
       {(mode === 'CANCELLED' || mode === 'REJECTED') && (
         <Reason
           title={mode === 'REJECTED' ? 'دلیل رد چیست؟' : 'دلیل لغو چیست؟'}
@@ -366,7 +433,7 @@ function Review({ v, mine, go }) {
             go('review_submit', { invite_id: v.id, images: shots.map((s) => s.path), body: body.trim(), rating }, 'ریویو رسید.');
           }}
         >
-          <p className="muted">{t('چهار عکس از تجربه‌ات بگذار.')}</p>
+          <p className="muted">{t('چهار عکس از همان جایی که رفتی بگذار. تا نرسد، در شمار دو قرار می‌ماند.')}</p>
           <div className="shots">
             {shots.map((s, i) => (
               <button key={s.path} type="button" aria-label={`${t('برداشتن عکس')} ${n(i + 1)}`} onClick={() => setShots(shots.filter((x) => x !== s))}>

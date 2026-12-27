@@ -1,171 +1,113 @@
-import { useContext, useEffect, useState } from 'react';
-import { Icon, Office, Sheet, Shell, useApp } from '../lib/app.jsx';
-import { Search, State, useLoad, useWords } from '../lib/kit.jsx';
-import { WORK, plain } from '../parts/Visits.jsx';
-import { gate } from './server.js';
-import { planOf } from './words.js';
+import { useEffect, useRef, useState } from 'react';
+import { Icon, Shell, useApp } from '../lib/app.jsx';
+import { Search, State, useWords } from '../lib/kit.jsx';
+import { match } from '../lib/text.js';
+import { CitySheet, OPEN } from '../parts/Cities.jsx';
+import { useOffers } from './data.js';
+import OfferPage, { OfferCard, useKept } from './Offer.jsx';
+import { Cover, Days } from './pieces.jsx';
+import { KINDS } from './words.js';
 
-/** The first photo of a campaign, or a quiet mark when it has none. */
-export function Cover({ path }) {
-  const { picture } = useContext(Office);
-  const [src, setSrc] = useState('');
-  useEffect(() => {
-    let gone = false;
-    if (path) Promise.resolve(picture(path)).then((u) => !gone && setSrc(u));
-    return () => {
-      gone = true;
-    };
-  }, [path, picture]);
-  return src ? <img src={src} alt="" /> : <span className="no-cover" />;
-}
-const useWork = () => {
-  const { t, n, comma } = useWords();
-  return (c) => {
-    const p = planOf(c.requirements);
-    const list = Object.keys(WORK).filter((k) => p[k]);
-    return list.length ? list.map((k) => `${n(p[k])} ${t(WORK[k])}`).join(comma) : plain(c.requirements);
-  };
-};
-
-export function Offer({ c, onOpen, asked }) {
-  const { t, time, comma } = useWords();
-  const work = useWork();
-  return (
-    <article className="offer">
-      <div className="shot">
-        <Cover path={c.images?.[0]} />
-        {asked && <span className="stamp">{t('فرستاده شد')}</span>}
-      </div>
-      <h3 className="offer-name" dir="auto">
-        {c.title}
-      </h3>
-      <p className="muted">
-        {c.city}
-        {comma}
-        {t(c.category)}
-      </p>
-      <p className="when">{time(c.starts_at)}</p>
-      <dl className="deal">
-        <div>
-          <dt>{t('می‌گیری')}</dt>
-          <dd dir="auto">{c.offer}</dd>
-        </div>
-        <div>
-          <dt>{t('می‌سازی')}</dt>
-          <dd>{work(c)}</dd>
-        </div>
-      </dl>
-      {onOpen && (
-        <button type="button" className="ghost full" onClick={onOpen} aria-label={`${t('دیدن شرایط')} ${c.title}`}>
-          {t(asked ? 'دیدن درخواست' : 'دیدن شرایط')}
-        </button>
-      )}
-    </article>
-  );
-}
-
-/** Conditions, whether this blogger fits, and the request itself. */
-export function OfferSheet({ c, asked, onDone, onClose }) {
-  const { t, n, time, comma } = useWords();
-  const { say } = useApp();
-  const work = useWork();
-  const fit = useLoad(async () => (asked ? { data: null } : gate.act('campaign_match', { id: c.id })), c.id);
-  const [busy, setBusy] = useState(false);
-  const ask = async () => {
-    setBusy(true);
-    const { data, error } = await gate.act('invite_request', { id: c.id });
-    setBusy(false);
-    say(error || (data.status === 'WAITLIST' ? 'ظرفیت پر بود. به فهرست انتظار رفتی.' : 'درخواستت به مدیر رسید.'));
-    if (!error) {
-      onDone();
-      onClose();
-    }
-  };
-  const m = fit.data;
-  return (
-    <Sheet label={c.title} onClose={onClose}>
-      <Cover path={c.images?.[0]} />
-      <h2 dir="auto">{c.title}</h2>
-      <dl>
-        {[
-          ['می‌گیری', c.offer],
-          ['می‌سازی', work(c)],
-          ['زمان', `${time(c.starts_at)} - ${time(c.ends_at)}`],
-          ['جا', `${c.city}${comma}${c.address}`],
-          ['حداقل فالوور', n(c.min_followers)],
-          ['جای خالی', m ? n(m.remaining) : ''],
-          ['شرایط', plain(c.requirements)],
-          ['توضیح', c.description],
-        ]
-          .filter(([, v]) => v)
-          .map(([k, v]) => (
-            <div key={k}>
-              <dt>{t(k)}</dt>
-              <dd dir="auto">{v}</dd>
-            </div>
-          ))}
-      </dl>
-      <State from={fit} />
-      {m && !m.eligible && (
-        <ul className="reasons">
-          {m.reasons.map((r) => (
-            <li key={r}>
-              <Icon name="warn" size={18} />
-              {t(r)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {asked && <p>{t('درخواستت پیش مدیر است. نتیجه را در همکاری‌ها می‌بینی.')}</p>}
-      {m?.eligible && (
-        <>
-          <p>{t('با فرستادن درخواست، این شرایط را می‌پذیری.')}</p>
-          <button type="button" className="cta dark" disabled={busy} onClick={ask}>
-            {t(m.remaining ? 'فرستادن درخواست' : 'رفتن به فهرست انتظار')}
-          </button>
-        </>
-      )}
-    </Sheet>
-  );
-}
+let given = {};
+/** What the home page asked to see: a kind, a day to pick, or the kept ones. */
+export const looking = { set: (x) => (given = x) };
 
 export default function Explore() {
   const { t, n } = useWords();
-  const load = useLoad(() => gate.act('data'), 'once');
+  const { lang } = useApp();
+  const load = useOffers();
+  const [want] = useState(given);
+  useEffect(() => {
+    given = {};
+  }, []);
   const [text, setText] = useState('');
-  const [city, setCity] = useState('');
-  const [kind, setKind] = useState('');
+  const [day, setDay] = useState('');
+  const [kind, setKind] = useState(want.kind || '');
+  const [only, setOnly] = useState(!!want.kept);
+  const [hide, setHide] = useState(false);
+  const [city, setCity] = useState(OPEN[0]);
+  const [cities, setCities] = useState(false);
   const [open, setOpen] = useState(null);
-  const all = load.data?.campaigns || [];
-  const asked = new Set((load.data?.invites || []).filter((i) => !['CANCELLED', 'REJECTED'].includes(i.status)).map((i) => i.campaign_id));
-  const rows = all.filter((c) => (!city || c.city === city) && (!kind || c.category === kind) && (c.title + c.offer + c.city).includes(text.trim()));
-  const pick = (label, value, set, key) => (
-    <label>
-      <span>{t(label)}</span>
-      <select value={value} onChange={(e) => set(e.target.value)}>
-        <option value="">{t('همه')}</option>
-        {[...new Set(all.map((c) => c[key]))].map((x) => (
-          <option key={x} value={x}>
-            {t(x)}
-          </option>
-        ))}
-      </select>
-    </label>
+  const [kept, flip] = useKept();
+  const pick = useRef(null);
+  useEffect(() => {
+    if (want.focus === 'kind') pick.current?.focus();
+  }, [want]);
+  const all = load.data?.offers || [];
+  const on = (d) => all.filter((o) => !o.mine && o.days.some((x) => x.day === d && x.left)).length;
+  const q = text.trim();
+  const rows = all.filter(
+    (o) =>
+      o.city === city &&
+      (!day || o.days.some((d) => d.day === day)) &&
+      (!kind || o.category === kind) &&
+      (!only || kept.includes(o.key)) &&
+      (!hide || (!o.full && !o.mine)) &&
+      (!q || match(o.title + ' ' + o.offer + ' ' + (o.place || ''), q)),
   );
+  if (open)
+    return (
+      <OfferPage
+        o={day ? { ...open, days: [...open.days].sort((a) => (a.day === day ? -1 : 0)) } : open}
+        id="Explore"
+        owed={load.data.owed}
+        kept={kept.includes(open.key)}
+        onKeep={() => flip(open.key)}
+        onClose={() => setOpen(null)}
+        onDone={load.again}
+      />
+    );
   return (
-    <Shell id="Explore" sub={t('برنامه‌های هفت روز آینده')} title={load.data ? `${n(rows.length)} ${t('فرصت باز')}` : t('فرصت‌ها')}>
-      <div className="filters">
-        <Search label="جستجوی برنامه" value={text} onChange={setText} />
-        {pick('شهر', city, setCity, 'city')}
-        {pick('دسته', kind, setKind, 'category')}
+    <Shell
+      id="Explore"
+      cover={<Cover name="hotel" />}
+      sub={t('از امروز تا یک هفته بعد')}
+      title={`${t('آفرهای')} ${t(city)}`}
+      rich={
+        <button type="button" className="city-title" aria-haspopup="dialog" onClick={() => setCities(true)}>
+          {lang === 'en' ? (
+            <>
+              <em>{t(city)}</em> {t('آفرهای')}
+            </>
+          ) : (
+            <>
+              {t('آفرهای')} <em>{t(city)}</em>
+            </>
+          )}
+          <Icon name="fold" size={26} />
+        </button>
+      }
+    >
+      <Search label="جستجوی آفر یا مجموعه" value={text} onChange={setText} />
+      <div className="pills">
+        <select ref={pick} aria-label={t('نوع')} value={kind} onChange={(e) => setKind(e.target.value)} data-on={!!kind}>
+          <option value="">{t('همه نوع‌ها')}</option>
+          {KINDS.map((k) => (
+            <option key={k} value={k}>
+              {t(k)}
+            </option>
+          ))}
+        </select>
+        <button type="button" aria-pressed={hide} onClick={() => setHide(!hide)}>
+          <Icon name="hide" size={20} />
+          {t('پنهان کردن پرشده‌ها')}
+        </button>
+        <button type="button" aria-pressed={only} onClick={() => setOnly(!only)}>
+          <Icon name="heart" size={20} />
+          {t('ذخیره‌ها')}
+        </button>
       </div>
-      <div className="offers">
-        {rows.map((c) => (
-          <Offer key={c.id} c={c} asked={asked.has(c.id)} onOpen={() => setOpen(c)} />
+      <Days value={day} onPick={setDay} off={(d) => !on(d)} mark={(d) => <small className="seat-note">{on(d) ? `${n(on(d))} ${t('آفر')}` : '-'}</small>} />
+      <p className="found">
+        <em>{n(rows.length)}</em> {t('آفر پیدا شد')}
+      </p>
+      <State from={load} empty={!rows.length && (only ? 'هنوز چیزی ذخیره نکرده‌ای. روی قلب آفرها بزن.' : 'با این انتخاب‌ها آفری نیست.')} />
+      <div className="big-list">
+        {rows.map((o) => (
+          <OfferCard key={o.key} o={o} kept={kept.includes(o.key)} onKeep={() => flip(o.key)} onOpen={() => setOpen(o)} />
         ))}
       </div>
-      <State from={load} empty={!rows.length && 'فعلاً فرصتی با این فیلترها نیست.'} />
-      {open && <OfferSheet c={open} asked={asked.has(open.id)} onDone={load.again} onClose={() => setOpen(null)} />}
+      {cities && <CitySheet value={city} onPick={setCity} onClose={() => setCities(false)} />}
     </Shell>
   );
 }

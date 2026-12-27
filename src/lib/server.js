@@ -8,7 +8,6 @@ export const KEY = 'sb_publishable_3pi74rRo5NUXxfVNDi7P_g_-wbx7YBw';
 /** Open to everyone. Until then the owner can try it by opening any page once with ?live=1 (and ?live=0 to leave). */
 const OPEN = false;
 const FLAG = 'bloggerha-live';
-const MAIL = 'bloggerha-mail';
 
 const shelf = (key, value) => {
   try {
@@ -48,7 +47,7 @@ const auth = store('bloggerha-auth');
 
 const SAY = {
   invalid_credentials: 'ایمیل یا رمز درست نیست.',
-  email_not_confirmed: 'اول ایمیلت را تأیید کن.',
+  email_not_confirmed: 'درخواستت هنوز منتظر تأیید مدیر است. بعد از تأیید، با همین ایمیل و رمز وارد می‌شوی.',
   otp_expired: 'کد درست نیست یا وقتش گذشته.',
   over_email_send_rate_limit: 'سقف ایمیل این ساعت پر شد. یک ساعت دیگر دوباره بزن.',
   over_request_rate_limit: 'تلاش‌ها زیاد شد. چند دقیقه صبر کن.',
@@ -63,7 +62,7 @@ const SAY = {
 export const reason = (e) => {
   const text = e?.message || '';
   if (SAY[e?.code]) return SAY[e.code];
-  if (/توسط ادمین تأیید نشده/.test(text)) return 'عضویتت هنوز تأیید نشده. نتیجه با ایمیل خبر داده می‌شود.';
+  if (/توسط ادمین تأیید نشده/.test(text)) return SAY.email_not_confirmed;
   if (/سقف درخواست/.test(text)) return 'با این شماره چند بار درخواست داده‌ای. فردا دوباره تلاش کن.';
   if (e?.status === 429) return SAY.over_request_rate_limit;
   if (!e?.status || [502, 503, 504].includes(e.status)) return 'به سرور وصل نشدیم. اینترنتت را ببین و دوباره بزن.';
@@ -86,42 +85,104 @@ const KIND = {
   'کافه و رستوران': 'غذا و رستوران',
   قنادی: 'غذا و رستوران',
   سفر: 'اقامت و گردشگری',
+  'سبک زندگی': 'لایف‌استایل',
   اقامتگاه: 'اقامت و گردشگری',
   زیبایی: 'زیبایی و مد',
 };
 
-export const mailNow = () => shelf(MAIL) || '';
+const TICKET = 'bloggerha-ticket';
+const keepTicket = (value) => {
+  try {
+    if (value === undefined) return window.localStorage.getItem(TICKET) || '';
+    if (value) window.localStorage.setItem(TICKET, value);
+    else window.localStorage.removeItem(TICKET);
+  } catch {
+    /* the answer can then be seen by signing in */
+  }
+  return value || '';
+};
+export const hasTicket = () => !!keepTicket();
+export const dropTicket = () => keepTicket('');
 
-export async function join(role, f, password) {
+/** One open request to the server: no session, only the public key. */
+const open = async (path, body, token) => {
+  try {
+    const answer = await fetch(HOME + path, {
+      method: 'POST',
+      headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+      body: JSON.stringify(body),
+    });
+    const data = await answer.json().catch(() => null);
+    if (data?.error) return { error: /[\u0600-\u06FF]/.test(data.error) ? data.error : reason({ status: answer.status || 400 }) };
+    return answer.ok ? { data } : { error: reason({ status: answer.status }) };
+  } catch (e) {
+    return { error: reason(e) };
+  }
+};
+/** The form's fields in the server's own shape. */
+export const shape = (role, f) => {
   const blogger = role === 'blogger';
-  const email = f.email.trim().toLowerCase();
-  const details = {
-    phone: '+98' + f.phone,
-    city: f.city.trim(),
-    category: KIND[f.kind] || f.kind,
-    instagram: `https://www.instagram.com/${f.page}/`,
-    ...(blogger ? { followers: String(f.fans) } : { brand: f.name.trim(), address: f.addr.trim() }),
+  return {
+    role: blogger ? 'BLOGGER' : 'BUSINESS',
+    name: (blogger ? f.name : f.person).trim(),
+    email: f.email.trim().toLowerCase(),
+    details: {
+      phone: '+98' + f.phone,
+      city: f.city.trim(),
+      category: KIND[f.kind] || f.kind,
+      instagram: `https://www.instagram.com/${f.page}/`,
+      ...(blogger ? { followers: String(f.fans) } : { brand: f.name.trim(), address: f.addr.trim() }),
+    },
   };
-  const answer = await ask((a) =>
-    a.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: window.location.origin + '/membership-status',
-        data: { role: blogger ? 'BLOGGER' : 'BUSINESS', name: (blogger ? f.name : f.person).trim(), details },
-      },
-    }),
-  );
-  if (!answer.error) shelf(MAIL, email);
+};
+/** Asks for membership. The account opens when the office approves it. */
+export async function join(role, f, password) {
+  const who = shape(role, f);
+  if (!live) {
+    const { enrol } = await import('./world.js');
+    keepTicket(enrol(who));
+    return {};
+  }
+  const ticket = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const answer = await open('/functions/v1/member-join', { ...who, password, ticket });
+  if (!answer.error) keepTicket(ticket);
   return answer;
 }
-export const confirmMail = async (email, token) => {
-  const answer = await ask((a) => a.verifyOtp({ email, token, type: 'signup' }));
-  if (!answer.error) shelf(MAIL, null);
-  return answer;
+/** The office adds a member who may sign in at once. `token` is the staff member's own session. */
+export const addMember = (who, password, token) => open('/functions/v1/member-join', { ...who, password, staff: true }, token);
+
+/** What became of the request sent from this device: `{ role, status, name, reason, field }`, or null. */
+export async function joinStatus() {
+  const ticket = keepTicket();
+  if (!ticket) return { data: null };
+  if (live) return open('/rest/v1/rpc/join_status_v1', { ticket });
+  const { profileOf } = await import('./world.js');
+  const p = profileOf(ticket);
+  return { data: p ? { ...p, sample: p.id } : null };
+}
+export async function correctJoin(value) {
+  if (live) return open('/rest/v1/rpc/join_correct_v1', { ticket: keepTicket(), value });
+  const { correct } = await import('./world.js');
+  correct(keepTicket(), value);
+  return {};
+}
+
+// ---- Face ID and fingerprint, once the server has them switched on
+let able;
+export const faceReady = () =>
+  (able ??= !live || !window.PublicKeyCredential
+    ? Promise.resolve(false)
+    : fetch(HOME + '/auth/v1/settings', { headers: { apikey: KEY } })
+        .then((r) => r.json())
+        .then((x) => !!x.passkeys_enabled)
+        .catch(() => false));
+const faceWords = async (fn) => {
+  const answer = await ask(fn);
+  return answer.error ? { error: /closed|abort|cancel|NotAllowed/i.test(answer.code || '') ? 'چهره یا اثر انگشت تأیید نشد. دوباره بزن.' : answer.error } : answer;
 };
-export const resendMail = (email) =>
-  ask((a) => a.resend({ type: 'signup', email, options: { emailRedirectTo: window.location.origin + '/membership-status' } }));
+export const faceIn = () => faceWords((a) => a.signInWithPasskey());
+export const faceSave = () => faceWords((a) => a.registerPasskey());
+
 export const signIn = (email, password) => ask((a) => a.signInWithPassword({ email: email.trim().toLowerCase(), password }));
 export const signOut = () => ask((a) => a.signOut({ scope: 'local' }));
 export const askReset = (email) =>
@@ -135,9 +196,6 @@ export const member = {
     return data?.session ? { token: data.session.access_token, id: data.session.user.id } : null;
   },
 };
-/** Nothing of the person stays on a shared device. */
-export const askLeave = () => shelf(MAIL, null);
-
 /** The signed-in member as the server knows them, or null. */
 export async function memberStatus() {
   const { data, error } = await ask((a) => a.getSession());

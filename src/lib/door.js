@@ -15,9 +15,7 @@ export function door(seat, lost) {
         headers: { apikey: KEY, Authorization: 'Bearer ' + who.token, 'Content-Type': type },
       });
       const data = await answer.json().catch(() => null);
-      // The response belongs to the account which sent the request, even if
-      // another account becomes active while it is in flight.
-      // A refreshed token for the same account is still valid.
+      // The answer belongs to the account that asked, even if another account became active meanwhile.
       const current = await seat();
       if (!current || current.id !== who.id) return { error: OVER };
       const said = data?.error || (!answer.ok && data?.message);

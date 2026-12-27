@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { begin, pictureOf, reply } from './sample.js';
-import { ask, store } from '../lib/server.js';
+import { enrol, pictureOf, serve } from '../lib/world.js';
+import { addMember, ask, store } from '../lib/server.js';
 import { door, post } from '../lib/door.js';
 
 /** The staff office's own link to the server. The server checks role, permissions and the second step on every request. */
@@ -27,7 +27,6 @@ const tab = (value) => {
   return value;
 };
 export const startSample = () => {
-  begin();
   tab(true);
   tell({ state: 'in', sample: true, me: { id: 'boss', role: 'ADMIN', name: 'مدیر اصلی', permissions: [] } });
 };
@@ -53,14 +52,12 @@ const gate = door(
   },
   (note) => now.state === 'in' && tell({ state: 'out', me: null, note }),
 );
-/** The sample answers the same requests as the server. */
-const sampled = async (name, args) => ({ data: await reply(args.action || args.op || name, args.payload || args.args || args) });
-export const run = (name, args = {}) => (now.sample ? sampled(name, args) : gate.run(name, args));
+export const run = (name, args = {}) => (now.sample ? serve('boss', name, args) : gate.run(name, args));
 export const act = (action, payload = {}) => run('bloggerha', { action, payload });
 export const look = (mode, more = {}) => act('adm_query', { mode, ...more });
 export const picture = (path) => (now.sample ? pictureOf(path) : gate.picture(path));
 export const sound = (path) => gate.sound(path);
-export const write = (m) => (now.sample ? sampled('letter', { payload: m }) : post(gate, m));
+export const write = (m) => (now.sample ? serve('boss', 'letter', m) : post(gate, m));
 
 const out = async (note, scope = 'local') => {
   if (now.sample) {
@@ -144,3 +141,10 @@ export async function openLink(text) {
   return now.state === 'out' ? now.note : '';
 }
 export const newPassword = (password) => call((a) => a.updateUser({ password }));
+
+/** Adds a member who can sign in at once, with the password shown to the office. */
+export async function add(who, password) {
+  if (now.sample) return { data: { id: enrol(who, 'ACTIVE') } };
+  const { data } = await call((a) => a.getSession());
+  return addMember(who, password, data?.session?.access_token);
+}

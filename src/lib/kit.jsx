@@ -160,7 +160,7 @@ export function Shots({ paths, subdued = false }) {
   }, [key, picture]);
   if (!urls.length) return null;
   return (
-    <div className={subdued ? "shots shots-approved" : "shots"}>
+    <div className={subdued ? 'shots shots-approved' : 'shots'}>
       {urls.map((u, i) =>
         u ? (
           <a key={u} href={u} target="_blank" rel="noreferrer">

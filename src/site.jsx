@@ -6,22 +6,9 @@ import Status from './public/Status.jsx';
 import Reset from './public/Reset.jsx';
 import Terms from './public/Terms.jsx';
 
-// Each panel is its own download, so visitors get only the public pages.
-const screen = panels({
-  blogger: () => import('./screens/blogger.js'),
-  business: () => import('./screens/business.js'),
-  live: () => import('./member/rooms.jsx'),
-});
-const Blogger = screen('blogger', 'Blogger');
-const Explore = screen('blogger', 'Explore');
-const Invites = screen('blogger', 'Invites');
-const BloggerChat = screen('blogger', 'BloggerChat');
-const BloggerProfile = screen('blogger', 'BloggerProfile');
-const Business = screen('business', 'Business');
-const Campaigns = screen('business', 'Campaigns');
-const NewCampaign = screen('business', 'NewCampaign');
-const BusinessChat = screen('business', 'BusinessChat');
-const BusinessProfile = screen('business', 'BusinessProfile');
+// The panels are their own download, so visitors get only the public pages.
+const screen = panels({ member: () => import('./member/rooms.jsx') });
+const room = (name) => screen('member', name);
 
 /** Pages of the members' site. */
 export default {
@@ -33,25 +20,14 @@ export default {
   '/membership-status': Status,
   '/reset-password': Reset,
   '/terms': Terms,
-  '/blogger': Blogger,
-  '/blogger/explore': Explore,
-  '/blogger/invites': Invites,
-  '/blogger/messages': BloggerChat,
-  '/blogger/profile': BloggerProfile,
-  '/business': Business,
-  '/business/campaigns': Campaigns,
-  '/business/campaigns/new': NewCampaign,
-  '/business/messages': BusinessChat,
-  '/business/profile': BusinessProfile,
-  // the same addresses for a member who is really signed in
-  'live:/blogger': screen('live', 'BloggerHome'),
-  'live:/blogger/explore': screen('live', 'Explore'),
-  'live:/blogger/invites': screen('live', 'BloggerVisits'),
-  'live:/blogger/messages': screen('live', 'BloggerTalk'),
-  'live:/blogger/profile': screen('live', 'BloggerFile'),
-  'live:/business': screen('live', 'BusinessHome'),
-  'live:/business/campaigns': screen('live', 'Campaigns'),
-  'live:/business/campaigns/new': screen('live', 'NewCampaign'),
-  'live:/business/messages': screen('live', 'BusinessTalk'),
-  'live:/business/profile': screen('live', 'BusinessFile'),
+  '/blogger': room('BloggerHome'),
+  '/blogger/explore': room('Explore'),
+  '/blogger/invites': room('BloggerVisits'),
+  '/blogger/messages': room('BloggerTalk'),
+  '/blogger/profile': room('BloggerFile'),
+  '/business': room('BusinessHome'),
+  '/business/campaigns': room('Campaigns'),
+  '/business/campaigns/new': room('NewCampaign'),
+  '/business/messages': room('BusinessTalk'),
+  '/business/profile': room('BusinessFile'),
 };

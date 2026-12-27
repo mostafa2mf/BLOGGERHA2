@@ -30,7 +30,7 @@ function Opening() {
 }
 
 function Routes({ map }) {
-  const { path, role, t } = useApp();
+  const { path, role, setRole, t } = useApp();
   const member = useMember();
   const first = useRef(true);
   useEffect(() => {
@@ -38,19 +38,22 @@ function Routes({ map }) {
     else document.querySelector('main')?.focus({ preventScroll: true });
   }, [path]);
   // fetch the panel while its sign-in form is being filled
-  const soon = role || path.match(/^\/login\/(\w+)/)?.[1] || (path === '/admin/login' ? 'admin' : null);
+  const soon = role || /^\/login\//.test(path) ? 'member' : null;
   useEffect(() => {
     if (PANELS[soon]) load(soon).catch(() => {});
   }, [soon]);
   const clean = path.replace(/\/+$/, '') || '/';
   const area = areaOf(clean);
   // Members are sent to their own sign-in. The staff area looks after itself.
-  const own = member.state === 'in' && member.me.role.toLowerCase();
+  const own = member.state === 'in' ? member.me.role.toLowerCase() : null;
+  useEffect(() => {
+    if (own !== role && role !== 'admin') setRole(own);
+  }, [own, role, setRole]);
   if (area && area !== 'admin' && map[clean]) {
     if (member.state === 'load') return <Opening />;
-    if (own ? own !== area : area !== role) return <Login key={area} role={area} then={clean} />;
+    if (own !== area) return <Login key={area} role={area} then={clean} />;
   }
-  const Screen = (own && map['live:' + clean]) || map[clean] || NotFound;
+  const Screen = map[clean] || NotFound;
   return (
     <Guard key={clean} t={t}>
       <Suspense fallback={<Opening />}>

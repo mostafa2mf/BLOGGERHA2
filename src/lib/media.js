@@ -1,18 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/** Any photo down to a light JPEG. This also drops the place and time a phone hides in its photos. */
+/** Any supported raster photo down to a light JPEG; metadata is not copied. */
+const SOURCE_LIMIT = 20 * 1024 * 1024;
+const JPEG_LIMIT = 5 * 1024 * 1024;
+const RASTER = new Set(['image/jpeg','image/png','image/webp','image/gif','image/avif','image/heic','image/heif','image/bmp','image/tiff','image/x-ms-bmp','image/pjpeg']);
 export async function smaller(file, side = 1600) {
+  const type = typeof file?.type === 'string' ? file.type.toLowerCase() : null;
+  // An empty MIME can be returned for photos on mobile; the real decoder still
+  // needs to accept the bytes. Do not interpret SVG or documents as photos.
+  if (!Number.isSafeInteger(file?.size) || file.size <= 0 || file.size > SOURCE_LIMIT ||
+      type === null || (type !== '' && !RASTER.has(type)) ||
+      !Number.isSafeInteger(side) || side < 1 || side > 1600) throw new Error('invalid image');
   const pic = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const by = Math.min(1, side / Math.max(pic.width, pic.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(pic.width * by);
-  canvas.height = Math.round(pic.height * by);
-  const pen = canvas.getContext('2d');
-  pen.fillStyle = '#fff';
-  pen.fillRect(0, 0, canvas.width, canvas.height);
-  pen.drawImage(pic, 0, 0, canvas.width, canvas.height);
-  pic.close();
-  return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('empty'))), 'image/jpeg', 0.82));
+  try {
+    const w = pic.width, h = pic.height;
+    if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w<1 || h<1 ||
+        w>16384 || h>16384 || w*h>50000000) throw new Error('image dimensions');
+    const by = Math.min(1, side / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * by));
+    canvas.height = Math.max(1, Math.round(h * by));
+    const pen = canvas.getContext('2d');
+    if (!pen) throw new Error('canvas unavailable');
+    pen.fillStyle = '#fff';
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(pic, 0, 0, canvas.width, canvas.height);
+    return await new Promise((ok, no) => canvas.toBlob(b => {
+      if (!b || b.type !== 'image/jpeg' || !b.size || b.size > JPEG_LIMIT) no(new Error('invalid JPEG'));
+      else ok(b);
+    }, 'image/jpeg', 0.82));
+  } finally {
+    pic.close();
+  }
 }
 
 export const LONGEST = 120;

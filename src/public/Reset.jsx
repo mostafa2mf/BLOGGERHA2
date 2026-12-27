@@ -43,7 +43,7 @@ export default function Reset() {
     return setSent(true);
   };
   return (
-    <Frame title="بازیابی رمز" plain>
+    <Frame title="بازیابی رمز" plain stage>
       <div className="status">
         <h1>{t('بازیابی رمز')}</h1>
         <div className="paper">

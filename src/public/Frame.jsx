@@ -3,15 +3,15 @@ import { live } from '../lib/server.js';
 import { Back, Icon, Link, LangButton, Logo, ThemeButton, useApp } from '../lib/app.jsx';
 
 /** Header and footer of every public page. The admin entrance is deliberately not mentioned here. */
-export default function Frame({ title, children, plain }) {
-  const { t, role, reset, say, spaces, calm, setCalm } = useApp();
+export default function Frame({ title, children, plain, stage }) {
+  const { t, role, reset, say, calm, setCalm } = useApp();
   const main = useRef(null);
   useEffect(() => {
     document.title = title ? `${t(title)} | ${t('بلاگرها')}` : t('بلاگرها');
   }, [title, t]);
   const member = role === 'blogger' || role === 'business';
   return (
-    <div className={plain ? 'site inner' : 'site'}>
+    <div className={stage ? 'site inner staged' : plain ? 'site inner' : 'site'}>
       <button type="button" className="skip" onClick={() => main.current?.focus()}>
         {t('پرش به محتوا')}
       </button>
@@ -40,14 +40,10 @@ export default function Frame({ title, children, plain }) {
       </header>
       <main ref={main} tabIndex={-1} className={plain ? 'plain' : undefined}>
         {plain && <Back />}
-        {plain && __DEMO__ && (
+        {plain && !live && (
           <p className="demo" role="note">
             <Icon name="lock" />
-            {t(
-              live
-                ? 'نسخه آزمایشی است. ثبت‌نام و ورود به سرور واقعی وصل است، ولی پنل‌ها هنوز نمونه‌اند.'
-                : 'نسخه نمایشی است. چیزی فرستاده نمی‌شود، پس اطلاعات و رمز واقعی ننویس.',
-            )}
+            {t('نسخه نمایشی است؛ اطلاعات و رمز واقعی ننویس.')}
           </p>
         )}
         {children}
@@ -71,7 +67,7 @@ export default function Frame({ title, children, plain }) {
             {t(calm ? 'روشن کردن حرکت' : 'توقف حرکت')}
           </button>
         )}
-        {__DEMO__ && Object.keys(spaces).length > 0 && (
+        {!live && (
           <button
             type="button"
             onClick={() => {

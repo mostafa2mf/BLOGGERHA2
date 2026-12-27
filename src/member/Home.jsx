@@ -1,35 +1,55 @@
 import { useState } from 'react';
 import { Icon, Link, Shell, useApp } from '../lib/app.jsx';
 import { State, useLoad, useWords } from '../lib/kit.jsx';
-import { Card, Dots, Tile } from '../office/charts.jsx';
-import { STATUS } from '../parts/Visits.jsx';
-import { Offer, OfferSheet } from './Explore.jsx';
+import City, { OPEN } from '../parts/Cities.jsx';
+import { STATUS } from '../lib/say.js';
+import { owes, useOffers } from './data.js';
+import OfferPage, { OfferCard, useKept } from './Offer.jsx';
+import { Cover, Days, Seats } from './pieces.jsx';
 import { gate } from './server.js';
-import { STATE } from './words.js';
+import { looking } from './Explore.jsx';
+import { KIND, KINDS, SEATS, daysAhead, tehranDay } from './words.js';
+import { draft } from './NewCampaign.jsx';
 
-const HELD = ['APPROVED', 'RECONFIRM', 'CONFIRMED'];
-const both = async () => {
-  const [mine, all] = await Promise.all([gate.act('collaborations', { filter: 'OPEN' }), gate.act('data')]);
-  const error = mine.error || all.error;
-  return error ? { error } : { data: { rows: mine.data.rows, ...all.data } };
-};
-const soonest = (a, b) => (a.campaign.starts_at < b.campaign.starts_at ? -1 : 1);
+export const HELD = ['APPROVED', 'RECONFIRM', 'CONFIRMED'];
+
+/** How many visits still owe their photos, as two steps that lock the door. */
+function Owed({ rows }) {
+  const { t, n } = useWords();
+  if (!rows.length) return null;
+  const shut = rows.length >= 2;
+  return (
+    <Link to="/blogger/invites" className={shut ? 'owed shut' : 'owed'}>
+      <Icon name={shut ? 'lock' : 'cam'} size={26} />
+      <span>
+        <strong>{t(shut ? 'آفر بعدی قفل است' : 'عکس‌های یک قرار مانده')}</strong>
+        <small>{t(shut ? 'عکس‌های یکی از دو قرار قبلی را بفرست تا باز شود.' : 'یک قرار دیگر هم می‌توانی بروی، بعد باید عکس‌ها برسد.')}</small>
+      </span>
+      <i role="img" aria-label={`${n(rows.length)} ${t('از')} ${n(2)}`}>
+        <i className="on" />
+        <i className={shut ? 'on' : undefined} />
+      </i>
+    </Link>
+  );
+}
 
 export function BloggerHome({ me }) {
   const { t, n, time, comma } = useWords();
-  const { say } = useApp();
-  const load = useLoad(both, 'once');
-  const score = useLoad(() => gate.act('action_query', { mode: 'my_score' }), 'once');
+  const { say, go } = useApp();
+  const load = useOffers();
+  const [city, setCity] = useState(OPEN[0]);
   const [open, setOpen] = useState(null);
+  const [kept, flip] = useKept();
   const [busy, setBusy] = useState(false);
   const x = load.data;
-  const rows = x?.rows || [];
-  const next = rows.filter((r) => HELD.includes(r.status) && new Date(r.campaign.ends_at) > new Date()).sort(soonest)[0];
-  const answer = next && next.status !== 'CONFIRMED';
-  const work = rows.filter((r) => r.status === 'ATTENDED' && !r.completed);
-  const taken = new Set((x?.invites || []).filter((i) => !['CANCELLED', 'REJECTED'].includes(i.status)).map((i) => i.campaign_id));
-  const offers = (x?.campaigns || []).filter((c) => !taken.has(c.id));
-  const s = score.data?.score;
+  const offers = x?.offers || [];
+  const next = (x?.invites || [])
+    .filter((v) => HELD.includes(v.status) && new Date(v.campaign.ends_at) > new Date())
+    .sort((a, b) => (a.campaign.starts_at < b.campaign.starts_at ? -1 : 1))[0];
+  const see = (what) => {
+    looking.set(what);
+    go('/blogger/explore');
+  };
   const confirm = async () => {
     setBusy(true);
     const { error } = await gate.act('invite_update', { id: next.id, status: 'CONFIRMED' });
@@ -37,143 +57,172 @@ export function BloggerHome({ me }) {
     say(error || 'حضورت تأیید شد.');
     load.again();
   };
+  if (open) return <OfferPage o={open} id="Blogger" owed={x.owed} kept={kept.includes(open.key)} onKeep={() => flip(open.key)} onClose={() => setOpen(null)} onDone={load.again} />;
   return (
-    <Shell id="Blogger" sub={`${t('سلام')} ${me.name}`} title={t(answer ? 'یک قرار منتظر تأیید توست' : next ? 'قرار بعدی‌ات قطعی است' : 'امروز برنامه‌ای نداری')}>
-      <div className="board tiles-only">
-        <Tile tone="pearl" icon="date" name="قرار پیش رو" value={n(rows.filter((r) => HELD.includes(r.status)).length)} />
-        <Tile icon="hist" name="منتظر مدیر" value={n(rows.filter((r) => ['REQUESTED', 'WAITLIST'].includes(r.status)).length)} />
-        <Tile icon="cam" name="محتوای باقی‌مانده" value={n(work.length)} />
-        <Tile tone="gold" icon="tick" name="اعتبار" value={s?.score == null ? t('تازه') : n(s.score)} note={t(s?.score == null ? 'بعد از سه همکاری' : 'از ۱۰۰')}>
-          {s?.score != null && <Dots part={s.score / 100} />}
-        </Tile>
+    <Shell
+      id="Blogger"
+      cover={<Cover name="table" />}
+      sub={`${t('سلام')} ${t(me.name)}`}
+      title={t('این هفته مهمان کجایی؟')}
+      rich={
+        <>
+          {t('این هفته')} <em>{t('مهمان')}</em> {t('کجایی؟')}
+        </>
+      }
+    >
+      <City value={city} onPick={setCity} />
+      <div className="quick-find">
+        {[
+          ['date', 'چه روزی', { focus: 'day' }],
+          ['heart', 'ذخیره‌ها', { kept: true }],
+          ['dish', 'چه نوعی', { focus: 'kind' }],
+        ].map(([icon, name, what]) => (
+          <button key={name} type="button" onClick={() => see(what)}>
+            <Icon name={icon} />
+            {t(name)}
+          </button>
+        ))}
       </div>
       <State from={load} />
+      {x && <Owed rows={x.invites.filter(owes)} />}
       {next && (
-        <Card icon="date" title={next.campaign.title} wide>
-          <p className="next-visit">
-            <strong>{time(next.campaign.starts_at)}</strong>
-            <span dir="auto">
-              {next.campaign.city}
+        <section className="next-card">
+          <Cover path={next.campaign.images?.[0]} />
+          <div>
+            <small>{t(next.status === 'CONFIRMED' ? 'قرار بعدی‌ات' : 'منتظر تأیید تو')}</small>
+            <strong dir="auto">{t(next.campaign.title)}</strong>
+            <p>
+              {time(next.campaign.starts_at)}
               {comma}
-              {next.campaign.address}
-            </span>
-            <em>{t(STATUS[next.status])}</em>
-          </p>
-          <div className="acts">
-            {answer && (
-              <button type="button" className="cta" disabled={busy} onClick={confirm}>
-                {t('بله، می‌آیم')}
-              </button>
-            )}
-            <Link to="/blogger/invites" className="ghost">
-              {t('جزئیات و تغییر')}
-            </Link>
+              {t(x.placeOf(next.campaign_id) || next.campaign.address)}
+            </p>
+            <div className="acts">
+              {next.status !== 'CONFIRMED' && (
+                <button type="button" className="cta" disabled={busy} onClick={confirm}>
+                  {t('بله، می‌آیم')}
+                </button>
+              )}
+              <Link to="/blogger/invites" className="ghost">
+                {t(next.status === 'CONFIRMED' ? 'کارت ورود و جزئیات' : 'جزئیات')}
+              </Link>
+            </div>
           </div>
-        </Card>
+        </section>
       )}
-      {work.length > 0 && (
-        <Card icon="cam" title="محتوایی که باید برسد" wide>
-          {work.map((r) => (
-            <Link key={r.id} to="/blogger/invites" className="to-do">
-              <span dir="auto">{r.campaign.title}</span>
-              <em>
-                {t('تا')} {time(r.due_at)}
-              </em>
-              <Icon name="back" />
-            </Link>
-          ))}
-        </Card>
-      )}
-      <section className="more">
+      <section className="by-kind">
+        <h2>{t('بر اساس نوع')}</h2>
+        <div>
+          {KINDS.map((k) => {
+            const count = offers.filter((o) => o.category === k && !o.mine).length;
+            return (
+              <button key={k} type="button" disabled={!count} onClick={() => see({ kind: k })}>
+                <Icon name={KIND[k]} size={30} />
+                <span>{t(k)}</span>
+                {count > 0 && <b className="badge">{n(count)}</b>}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <section className="for-you">
         <div className="more-head">
-          <h2>{t('تازه برای تو')}</h2>
+          <h2>{t('برای تو')}</h2>
           <Link to="/blogger/explore" className="inline">
-            {t('همه فرصت‌ها')}
+            {t('همه آفرها')}
           </Link>
         </div>
-        <div className="offers">
-          {offers.slice(0, 3).map((c) => (
-            <Offer key={c.id} c={c} onOpen={() => setOpen(c)} />
+        <div className="slide">
+          {offers.slice(0, 6).map((o) => (
+            <OfferCard key={o.key} o={o} kept={kept.includes(o.key)} onKeep={() => flip(o.key)} onOpen={() => setOpen(o)} />
           ))}
         </div>
-        {x && !offers.length && <p className="state">{t('فعلاً فرصت تازه‌ای نیست. هر فرصت تا هفت روز پیش از برنامه اینجا می‌آید.')}</p>}
+        {x && !offers.length && <p className="state">{t('فعلاً آفری نیست. هر آفر از یک هفته قبل اینجا می‌آید.')}</p>}
       </section>
-      {open && <OfferSheet c={open} onDone={load.again} onClose={() => setOpen(null)} />}
     </Shell>
   );
 }
 
+/** A business's week: two guests a day at most. */
 export function BusinessHome({ me }) {
   const { t, n, time, comma } = useWords();
-  const load = useLoad(both, 'once');
-  const week = useLoad(() => gate.act('capacity_calendar'), 'once');
+  const load = useLoad(() => gate.act('data'), 'once');
+  const days = daysAhead(7);
+  const [day, setDay] = useState('');
   const x = load.data;
-  const rows = x?.rows || [];
   const plans = x?.campaigns || [];
+  const held = (x?.invites || []).filter((v) => [...HELD, 'ATTENDED'].includes(v.status));
+  const of = (d) => held.filter((v) => tehranDay(v.campaign.starts_at) === d);
+  const week = days.flatMap(of);
+  const has = (d) => plans.some((c) => c.status === 'ACTIVE' && tehranDay(c.starts_at) === d);
   const fix = plans.filter((c) => ['CHANGES', 'REJECTED'].includes(c.status));
-  const seats = (week.data || []).filter((c) => c.status === 'ACTIVE');
-  const all = seats.reduce((a, c) => a + c.capacity, 0);
-  const full = seats.reduce((a, c) => a + c.reserved, 0);
-  const soon = rows.filter((r) => r.status === 'CONFIRMED').sort(soonest);
+  const live = new Set(plans.filter((c) => c.status === 'ACTIVE' && new Date(c.ends_at) > new Date()).map((c) => c.title));
+  const wait = plans.filter((c) => c.status === 'PENDING').length;
+  const title = week.length ? `${n(week.length)} ${t('مهمان در این هفته')}` : t('این هفته مهمانی نداری');
+  const local = (d) => time(d + 'T08:30:00Z').split(/[,،]/)[0];
   return (
-    <Shell id="Business" sub={me.details?.brand || me.name} title={t(fix.length ? 'یک برنامه نیاز به اصلاح دارد' : soon.length ? 'مهمان‌های قطعی پیش رو' : 'آماده برنامه تازه')}>
-      <div className="board tiles-only">
-        <Tile tone="pearl" icon="flag" name="برنامه فعال" value={n(plans.filter((c) => c.status === 'ACTIVE').length)} />
-        <Tile icon="hist" name="در صف بررسی" value={n(plans.filter((c) => c.status === 'PENDING').length)} />
-        <Tile icon="user" name="مهمان قطعی" value={n(soon.length)} />
-        <Tile tone="gold" icon="date" name="صندلی پر" value={`${n(full)} / ${n(all)}`}>
-          <Dots part={all ? full / all : 0} />
-        </Tile>
-      </div>
+    <Shell id="Business" cover={<Cover name="cafe" path={me.images?.[0]} />} sub={t(me.details?.brand || me.name)} title={title} rich={week.length ? <><em>{n(week.length)}</em> {t('مهمان در این هفته')}</> : undefined}>
+      <section className="week-box">
+        <Days days={days} value={day} onPick={setDay} mark={(d) => <Seats taken={of(d).length} />} off={(d) => !has(d) && !of(d).length} />
+        <p className="muted">{t('هر روز حداکثر ۲ مهمان می‌آید.')}</p>
+      </section>
       <State from={load} />
-      {fix.length > 0 && (
-        <Card icon="warn" title="نیاز به اصلاح" wide>
-          {fix.map((c) => (
-            <Link key={c.id} to="/business/campaigns" className="to-do">
-              <span dir="auto">
-                {c.title}
-                <small>{c.reason}</small>
+      <section className="guests">
+        <h2>{day ? `${t('مهمان‌های')} ${local(day)}` : t('مهمان‌های هفته')}</h2>
+        {(day ? [day] : days).map((d) =>
+          of(d).map((v) => (
+            <Link key={v.id} to="/business/campaigns" className="guest-card">
+              <span className="face">
+                <Cover path={v.blogger.images?.[0]} name="rose" />
               </span>
-              <em>{t(STATE[c.status])}</em>
-              <Icon name="back" />
-            </Link>
-          ))}
-        </Card>
-      )}
-      <div className="two">
-        <Card icon="user" title="مهمان‌های قطعی">
-          {soon.slice(0, 6).map((r) => (
-            <Link key={r.id} to="/business/campaigns" className="to-do">
-              <span dir="auto">
-                {r.blogger.name}
+              <span>
+                <strong dir="auto">{t(v.blogger.name)}</strong>
                 <small>
-                  {r.campaign.title}
+                  {time(v.campaign.starts_at)}
                   {comma}
-                  {time(r.campaign.starts_at)}
+                  {t(v.campaign.title)}
                 </small>
               </span>
-              <Icon name="back" />
+              <em className={v.status === 'CONFIRMED' || v.status === 'ATTENDED' ? 'sure' : undefined}>{t(STATUS[v.status])}</em>
             </Link>
-          ))}
-          {x && !soon.length && <p className="state">{t('هنوز مهمان قطعی نداری. مدیر درخواست‌ها را بررسی می‌کند.')}</p>}
-        </Card>
-        <Card icon="date" title="هفت روز آینده">
-          {(week.data || []).map((c) => (
-            <div key={c.id} className="to-do">
-              <span dir="auto">
-                {c.title}
-                <small>{time(c.starts_at)}</small>
-              </span>
-              <em>
-                {n(c.reserved)} {t('از')} {n(c.capacity)}
-              </em>
-            </div>
-          ))}
-          <State from={week} empty={!week.data?.length && 'برنامه‌ای در این هفته نیست.'} />
-        </Card>
+          )),
+        )}
+        {x && !(day ? of(day) : week).length && (
+          <p className="state">{t(day && !has(day) ? 'برای این روز آفری نداری.' : 'هنوز مهمانی نیست. مدیر درخواست‌ها را بررسی می‌کند.')}</p>
+        )}
+        {day && of(day).length < SEATS && has(day) && (
+          <p className="state">
+            {n(SEATS - of(day).length)} {t('جای خالی')}
+          </p>
+        )}
+      </section>
+      {fix.map((c) => (
+        <Link key={c.id} to="/business/campaigns" className="owed shut">
+          <Icon name="warn" size={26} />
+          <span>
+            <strong dir="auto">{t(c.title)}</strong>
+            <small>{c.reason}</small>
+          </span>
+          <Icon name="back" />
+        </Link>
+      ))}
+      <div className="duo">
+        <Link to="/business/campaigns" className="tile">
+          <span className="tile-name">
+            <Icon name="flag" size={20} />
+            {t('آفر فعال')}
+          </span>
+          <strong>{n(live.size)}</strong>
+        </Link>
+        <Link to="/business/campaigns" className="tile pearl">
+          <span className="tile-name">
+            <Icon name="hist" size={20} />
+            {t('در صف بررسی')}
+          </span>
+          <strong>{n(wait)}</strong>
+        </Link>
       </div>
-      <Link to="/business/campaigns/new" className="cta wide-cta">
-        {t('ساخت برنامه تازه')}
+      <Link to="/business/campaigns/new" className="cta wide-cta" onNavigate={() => draft.set(null)}>
+        {t('ساخت آفر تازه')}
       </Link>
     </Shell>
   );

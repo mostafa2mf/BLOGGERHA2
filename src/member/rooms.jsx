@@ -1,18 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Office, Shell, useApp } from '../lib/app.jsx';
 import { State, useLoad } from '../lib/kit.jsx';
-import { post } from '../lib/door.js';
 import Talk from '../parts/Talk.jsx';
 import Visits from '../parts/Visits.jsx';
-import { gate, leave, useMember } from './server.js';
+import { gate, leave, useMember, write } from './server.js';
 import { tidy } from './words.js';
 import { BloggerHome as BH, BusinessHome as WH } from './Home.jsx';
 import Offers from './Explore.jsx';
 import Plans from './Campaigns.jsx';
 import Builder from './NewCampaign.jsx';
 import File from './File.jsx';
-import { TOPICS as FOR_BLOGGER } from '../screens/BloggerChat.jsx';
-import { TOPICS as FOR_BUSINESS } from '../screens/BusinessChat.jsx';
+
+const FOR_BLOGGER = [
+  ['تغییر ساعت قرار', 'سلام. می‌خواهم ساعت این قرار عوض شود:'],
+  ['اعتراض به امتیاز', 'سلام. به امتیاز این همکاری اعتراض دارم:'],
+  ['مشکل ورود', 'سلام. هنگام ورود این خطا را می‌بینم:'],
+];
+const FOR_BUSINESS = [
+  ['تأیید آفر', 'سلام. درباره تأیید این آفر سؤال دارم:'],
+  ['بلاگر نیامد', 'سلام. این بلاگر سر قرار نیامد:'],
+  ['تغییر تاریخ', 'سلام. می‌خواهیم تاریخ این آفر عوض شود:'],
+];
 
 const PLACE = [
   [/collaborations|invites/, { blogger: '/blogger/invites', business: '/business/campaigns' }],
@@ -24,7 +32,7 @@ const PLACE = [
 /** Gives a screen the signed-in member, their files, news and badges. */
 function room(Screen, props) {
   return function Room() {
-    const { me } = useMember();
+    const { me, sample } = useMember();
     const { path } = useApp();
     const area = me?.role === 'BUSINESS' ? 'business' : 'blogger';
     const [notes, setNotes] = useState([]);
@@ -39,7 +47,7 @@ function room(Screen, props) {
             id: x.id,
             text: tidy(x.body),
             read: !!x.read_at,
-            to: (PLACE.find(([re]) => re.test(x.route || '')) || PLACE[/کمپین/.test(x.body) ? 1 : 0])[1][area],
+            to: (PLACE.find(([re]) => re.test(x.route || '')) || PLACE[/کمپین|آفر/.test(x.body) ? 1 : 0])[1][area],
           })),
         );
       if (Array.isArray(letters.data)) setUnread(letters.data.length);
@@ -53,6 +61,7 @@ function room(Screen, props) {
       () => ({
         ...gate,
         me,
+        sample,
         notes,
         badges: { BloggerChat: unread, BusinessChat: unread },
         leave,
@@ -61,7 +70,7 @@ function room(Screen, props) {
           load();
         },
       }),
-      [me, notes, unread, load],
+      [me, sample, notes, unread, load],
     );
     // the last render while signing out
     if (!me) return null;
@@ -76,8 +85,8 @@ function room(Screen, props) {
 function Meetings({ me }) {
   const { t } = useApp();
   return (
-    <Shell id="Invites" sub={t('از درخواست تا ریویو')} title={t('همکاری‌های من')}>
-      <Visits role={me.role} first={window.history.state?.open} />
+    <Shell id="Invites" sub={t('از درخواست تا عکس')} title={t('قرارهای من')}>
+      <Visits role={me.role} />
     </Shell>
   );
 }
@@ -85,6 +94,7 @@ function Meetings({ me }) {
 /** The one conversation a member has: with the office. */
 function Letters({ me, id, topics, reload }) {
   const { t } = useApp();
+  const { sample } = useMember();
   const talk = useLoad(() => gate.act('chat_get'), 'once');
   const { again } = talk;
   const messages = talk.data?.messages || [];
@@ -105,12 +115,12 @@ function Letters({ me, id, topics, reload }) {
     <Shell id={id} sub={t('پشتیبانی بلاگرها')} title={t('گفتگو با پشتیبانی')}>
       <div className="chat">
         <Talk
-          me={me.id}
+          me={sample ? 'sample' : me.id}
           messages={messages.map((m) => (m.sender_id === me.id ? m : { ...m, sender_name: 'پشتیبانی' }))}
           mine={(m) => m.sender_id === me.id}
           topics={topics}
           onSend={async (m) => {
-            const { error } = await post(gate, m);
+            const { error } = await write(m);
             if (!error) await again();
             return error || '';
           }}

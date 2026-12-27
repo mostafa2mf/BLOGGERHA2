@@ -15,12 +15,12 @@ const FIELD = { instagram: 'صفحه اینستاگرام', city: 'شهر', cate
 const tehran = (add = 0) => new Date(Date.now() + 3.5 * 3600000 + add * 86400000).toISOString().slice(0, 10);
 
 /** What can be checked without judgement. The person decides about the rest. */
-function checksOf(cur, verified) {
+function checksOf(cur) {
   const c = cur.current;
   const d = c.details || {};
   if (cur.kind === 'user')
     return [
-      verified !== undefined && [verified, verified ? 'ایمیل تأیید شده است' : 'ایمیل هنوز تأیید نشده'],
+      c.role === 'BLOGGER' && [Number(d.followers) >= 150000, Number(d.followers) >= 150000 ? 'فالوور از ۱۵۰ هزار بیشتر است' : 'فالوور کمتر از ۱۵۰ هزار است'],
       [!!(d.city && d.category), d.city && d.category ? 'شهر و دسته‌بندی کامل است' : 'شهر یا دسته خالی است'],
       c.role === 'BUSINESS'
         ? [!!d.address, d.address ? 'نشانی ثبت شده' : 'نشانی ثبت نشده']
@@ -134,7 +134,6 @@ export default function Desk({ me }) {
   const full = useLoad(() => look('approvals'), 'once');
   const kinds = Object.entries(KIND).map(([id, name]) => ({ name, n: (full.data?.rows || []).filter((r) => r.kind === id).length }));
   const cur = rows.find((r) => r.id === open) || rows[0];
-  const verified = joins.data?.rows?.find((r) => r.id === cur?.id)?.verified;
   useEffect(() => setPage(0), [kind, search]);
   useEffect(() => setMode(null), [cur?.id]);
   useBack(!!mode, () => setMode(null));
@@ -181,7 +180,7 @@ export default function Desk({ me }) {
   const p = cur?.proposed;
   const pd = p?.details || {};
   const total = kinds.reduce((sum, k) => sum + k.n, 0);
-  const checks = cur ? checksOf(cur, verified) : [];
+  const checks = cur ? checksOf(cur) : [];
   const good = checks.filter(([ok]) => ok).length;
 
   const charts = <Board charts x={all.data} kinds={kinds} visits={[]} />;

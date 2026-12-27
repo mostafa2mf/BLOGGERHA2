@@ -1,19 +1,17 @@
-// Entry passes. Preview only: the code follows from the guest and the campaign, so both sides can work it out here.
-// The real one must be made and checked on the server, be used once, and stop working after the visit.
-export const codeOf = (campaign, name) => {
+// Entry passes. The code follows from the visit's own hidden number, which only the guest, the venue and the office have.
+export const codeOf = (id) => {
   let h = 2166136261;
-  for (const c of campaign + '|' + name) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+  for (const c of String(id)) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
   return String(100000 + (h % 900000));
 };
-export const payload = (campaign, name) => `bloggerha:${campaign}:${codeOf(campaign, name)}`;
+export const payload = (id) => `bloggerha:${id}`;
 
-/** What a scanned or typed code means at this door. */
-export function readPass(text, campaign, guests, here) {
-  const [, from, long] = text.trim().match(/^bloggerha:(\d+):(\d{6})$/) || [];
-  const code = long || (/^\d{6}$/.test(text.trim()) ? text.trim() : '');
-  if (!code) return { bad: 'این کارت ورود بلاگرها نیست.' };
-  if (from && Number(from) !== campaign) return { bad: 'این کارت برای قرار دیگری است.' };
-  const name = guests.find((g) => codeOf(campaign, g) === code);
-  if (!name) return { bad: 'این کد در فهرست مهمان‌ها نیست.' };
-  return here(name) ? { bad: 'ورود این مهمان قبلاً ثبت شده.', name } : { name };
+/** What a scanned or typed code means at this door. `guests` are the visits the venue may check in. */
+export function readPass(text, guests) {
+  const [, id] = text.trim().match(/^bloggerha:([\w-]+)$/) || [];
+  const code = /^\d{6}$/.test(text.trim()) ? text.trim() : '';
+  if (!id && !code) return { bad: 'این کارت ورود بلاگرها نیست.' };
+  const guest = guests.find((g) => (id ? g.id === id : codeOf(g.id) === code));
+  if (!guest) return { bad: 'این کد در فهرست مهمان‌ها نیست.' };
+  return guest.status === 'ATTENDED' ? { bad: 'ورود این مهمان قبلاً ثبت شده.' } : { guest };
 }

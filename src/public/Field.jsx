@@ -5,7 +5,7 @@ import { Icon, useApp } from '../lib/app.jsx';
  * One form row: icon, fixed prefix, a tick once the value is right, and help or an error under it.
  * `shown` is a tidier way to print the value while the field is not being edited.
  */
-export default function Field({ label, icon, prefix, error, hint, ok, end, shown, options, fix, onBlur, value, ...rest }) {
+export default function Field({ label, icon, prefix, error, hint, ok, end, shown, options, off = [], fix, onBlur, value, ...rest }) {
   const { t } = useApp();
   const id = useId();
   const [on, setOn] = useState(false);
@@ -40,8 +40,8 @@ export default function Field({ label, icon, prefix, error, hint, ok, end, shown
               {t('انتخاب کن')}
             </option>
             {options.map((o) => (
-              <option key={o} value={o}>
-                {t(o)}
+              <option key={o} value={o} disabled={off.includes(o)}>
+                {t(o) + (off.includes(o) ? ' - ' + t('به‌زودی') : '')}
               </option>
             ))}
           </select>

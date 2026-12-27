@@ -6,7 +6,7 @@ import { act, leave, leaveAll, look } from './server.js';
 const ACTION = {
   USER_ACTIVE: 'عضویت تأیید شد',
   USER_REJECTED: 'عضویت رد شد',
-  USER_BLOCKED: 'عضو مسدود شد',
+  USER_BLOCKED: 'عضو غیرفعال شد',
   USER_DELETED: 'عضو حذف شد',
   CAMPAIGN_ACTIVE: 'کمپین تأیید شد',
   CAMPAIGN_REJECTED: 'کمپین رد شد',

@@ -5,11 +5,11 @@
 const KEY = 'bloggerha-letters';
 const HOUR = 3600000;
 const at = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
-const row = (user, i, mine, body, hours, more) => ({
+const row = (user, i, mine, body, hours, more, name) => ({
   id: user + '-' + i,
   conversation_id: 'c-' + user,
   sender_id: mine ? user : 'boss',
-  sender_name: mine ? NAMES[user] : 'مدیر اصلی',
+  sender_name: mine ? name || NAMES[user] : 'مدیر اصلی',
   body,
   image: null,
   voice: null,
@@ -17,7 +17,7 @@ const row = (user, i, mine, body, hours, more) => ({
   created_at: at(hours),
   ...more,
 });
-export const NAMES = { nilou: 'نیلوفر رستگار', anar: 'کافه باغ انار' };
+const NAMES = { nilou: 'نیلوفر رستگار', anar: 'کافه باغ انار' };
 const seed = () => ({
   nilou: [
     row('nilou', 1, true, 'سلام. تعداد فالوورم بیشتر شده ولی هنوز فرصت‌های قبلی را می‌بینم.', 30),
@@ -59,7 +59,8 @@ export const listen = (f) => {
   ears.add(f);
   return () => ears.delete(f);
 };
-export const lettersOf = (user) => all[user];
+const NONE = [];
+export const lettersOf = (user) => all[user] || NONE;
 const packed = (blob) =>
   blob
     ? new Promise((ok) => {
@@ -68,10 +69,10 @@ const packed = (blob) =>
         r.readAsDataURL(blob);
       })
     : null;
-export async function addLetter(user, sender, m) {
+export async function addLetter(user, sender, m, name) {
   const [image, voice] = await Promise.all([packed(m.image), packed(m.voice)]);
-  const fresh = row(user, m.token, sender === user, m.body || '', 0, { image, voice, voice_seconds: m.seconds, read_at: null });
-  save({ ...all, [user]: [...all[user], fresh].slice(-60) });
+  const fresh = row(user, m.token, sender === user, m.body || '', 0, { image, voice, voice_seconds: m.seconds, read_at: null }, sender === user ? name : undefined);
+  save({ ...all, [user]: [...lettersOf(user), fresh].slice(-60) });
 }
 export function readLetters(user, reader) {
   if (all[user]?.some((m) => !m.read_at && (m.sender_id === user) !== (reader === user)))

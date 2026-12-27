@@ -1,58 +1,72 @@
-import { useState } from 'react';
-import { Icon, Link, useApp, useWide } from '../lib/app.jsx';
-import { live, signIn } from '../lib/server.js';
-import { check } from '../member/server.js';
-import Stage from '../stage/Stage.jsx';
+import { useEffect, useState } from 'react';
+import { Icon, Link, Logo, Pic, art, useApp } from '../lib/app.jsx';
+import { faceIn, faceReady, live, signIn } from '../lib/server.js';
+import { check, startSample } from '../member/server.js';
 import Frame from './Frame.jsx';
 import Field, { Password } from './Field.jsx';
 
 const HOME = { blogger: '/blogger', business: '/business' };
-const TITLE = { blogger: 'ورود بلاگر', business: 'ورود کسب‌وکار' };
 
 /** Signs a member in. The server knows the role. In the sample version it opens the sample panel. */
 export default function Login({ role, then }) {
-  const { t, go, setRole } = useApp();
-  const wide = useWide(821);
+  const { t, go } = useApp();
   const real = live;
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState(real ? '' : 'sample@example.com');
   const [pass, setPass] = useState(real ? '' : 'sample-password');
   const [error, setError] = useState('');
-  const sample = () => {
-    setRole(role);
+  const [face, setFace] = useState(false);
+  useEffect(() => {
+    faceReady().then(setFace);
+  }, []);
+  const sample = async () => {
+    await startSample(role);
     go(then || HOME[role]);
   };
-  const submit = async (e) => {
+  const enter = async (way) => {
+    setBusy(true);
+    setError('');
+    const { error: problem } = await way();
+    const who = problem ? null : await check();
+    setBusy(false);
+    if (problem) return setError(problem);
+    if (who.state !== 'in') return go('/membership-status');
+    // everyone lands in their own panel, whichever form they used
+    const own = who.me.role.toLowerCase();
+    return go(own === role && then ? then : HOME[own]);
+  };
+  const submit = (e) => {
     e.preventDefault();
     if (!email.trim() || !pass) return setError('ایمیل و رمز را بنویس.');
-    if (real) {
-      setBusy(true);
-      setError('');
-      const { error: problem } = await signIn(email, pass);
-      const who = problem ? null : await check();
-      setBusy(false);
-      if (problem) return setError(problem);
-      if (who.state !== 'in') return go('/membership-status');
-      // everyone lands in their own panel, whichever form they used
-      const own = who.me.role.toLowerCase();
-      return go(own === role && then ? then : HOME[own]);
-    }
-    return sample();
+    return real ? enter(() => signIn(email, pass)) : sample();
   };
   return (
-    <Frame title={TITLE[role]} plain>
-      <div className="enter" data-role={role}>
-        {wide && <Stage key={role} side={role} boxed />}
+    <Frame title={role === 'business' ? 'ورود کسب‌وکار' : 'ورود بلاگر'} plain stage>
+      <div className="join on-stage short" data-role={role}>
+        <aside aria-hidden="true">
+          <div className="member-card">
+            <Pic src={art[role === 'business' ? 'table' : 'rose']} alt="" />
+            <span className="card-top">
+              <Logo />
+            </span>
+            <strong>{t(role === 'business' ? 'مهمان‌های این هفته' : 'آفرهای این هفته')}</strong>
+            <span className="card-foot">
+              <span>{t('منتظر توست')}</span>
+            </span>
+          </div>
+        </aside>
         <form onSubmit={submit} noValidate>
-          <div className="sides-switch full" role="group" aria-label={t('برای چه کسی؟')}>
+          <div className="who" role="group" aria-label={t('برای چه کسی؟')}>
             {['blogger', 'business'].map((r) => (
               <Link key={r} to={'/login/' + r} aria-current={r === role ? 'page' : undefined}>
-                <Icon name={r === 'blogger' ? 'user' : 'shop'} />
-                {t(r === 'blogger' ? 'بلاگر' : 'کسب‌وکار')}
+                {t(r === 'blogger' ? 'بلاگرم' : 'کسب‌وکار دارم')}
               </Link>
             ))}
           </div>
-          <h1>{t(TITLE[role])}</h1>
+          <div className="lede">
+            <h1>{t('خوش برگشتی')}</h1>
+            <p>{t('با ایمیل و رمزی که موقع ثبت‌نام ساختی وارد شو.')}</p>
+          </div>
           <Field
             label="ایمیل"
             icon="mail"
@@ -60,7 +74,7 @@ export default function Login({ role, then }) {
             dir="ltr"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            autoComplete={real ? 'email' : 'off'}
+            autoComplete={real ? 'username' : 'off'}
           />
           <Password
             label="رمز عبور"
@@ -73,9 +87,17 @@ export default function Login({ role, then }) {
               {t(error)}
             </p>
           )}
-          <button type="submit" className="cta" disabled={busy} aria-busy={busy}>
-            {t('ورود')}
-          </button>
+          <div className="go">
+            <button type="submit" className="cta" disabled={busy} aria-busy={busy}>
+              {t('ورود')}
+            </button>
+          </div>
+          {face && (
+            <button type="button" className="ghost full" disabled={busy} onClick={() => enter(faceIn)}>
+              <Icon name="face" />
+              {t('ورود با Face ID یا اثر انگشت')}
+            </button>
+          )}
           {real && (
             <button type="button" className="ghost full" onClick={sample}>
               {t('دیدن پنل نمونه')}

@@ -1,6 +1,5 @@
 import { Children, Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fa, loadEnglish, translate } from './text.js';
-import { pulse } from './pulse.js';
 import { NAV } from './nav.js';
 import { art, twin } from './art.js';
 import { MARK, MARK_BOX } from './mark.js';
@@ -322,12 +321,10 @@ export function LangButton() {
   );
 }
 
-function Bell({ role }) {
-  const { t, spaces, setSpaces } = useApp();
-  const real = useContext(Office);
-  const notes = real ? real.notes : pulse(role, spaces).notes;
-  const read = spaces.read || [];
-  const fresh = notes.filter((n) => (real ? !n.read : !read.includes(role + n.id)));
+function Bell() {
+  const { t } = useApp();
+  const { notes, readNotes } = useContext(Office);
+  const fresh = notes.filter((n) => !n.read);
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   useEffect(() => {
@@ -342,8 +339,6 @@ function Bell({ role }) {
       document.removeEventListener('keydown', close);
     };
   }, [open]);
-  const mark = (list) =>
-    real ? real.readNotes() : setSpaces((all) => ({ ...all, read: [...new Set([...(all.read || []), ...list.map((n) => role + n.id)])] }));
   return (
     <div className="bell" ref={box}>
       <button
@@ -361,7 +356,7 @@ function Bell({ role }) {
           <div className="notes-head">
             <strong>{t('اعلان‌ها')}</strong>
             {fresh.length > 0 && (
-              <button type="button" onClick={() => mark(notes)}>
+              <button type="button" onClick={readNotes}>
                 {t('همه را خواندم')}
               </button>
             )}
@@ -373,7 +368,7 @@ function Bell({ role }) {
               to={n.to}
               className={fresh.includes(n) ? 'new' : undefined}
               onNavigate={() => {
-                mark([n]);
+                readNotes();
                 setOpen(false);
               }}
             >
@@ -387,30 +382,26 @@ function Bell({ role }) {
 }
 
 export function useSignOut() {
-  const { go, role, setRole } = useApp();
+  const { go } = useApp();
   const real = useContext(Office);
-  return () => {
-    if (real?.notes) return real.leave().then(() => go('/'));
-    if (real) return real.leave();
-    setRole(null);
-    return go(role === 'admin' ? '/admin' : '/');
-  };
+  return () => (real.notes ? real.leave().then(() => go('/')) : real.leave());
 }
 
 /** The frame every signed-in screen shares: side menu on wide screens, bottom menu on phones. */
-export function Shell({ id, sub, title, action, children }) {
-  const { t, spaces } = useApp();
+export function Shell({ id, sub, title, rich, cover, action, children }) {
+  const { t } = useApp();
   const signOut = useSignOut();
   const role = Object.keys(NAV).find((r) => NAV[r].items.some((n) => n.id === id));
   const real = useContext(Office);
-  const items = real?.sections ? NAV[role].items.filter((n) => real.sections.includes(n.id)) : NAV[role].items;
-  const badges = real ? real.badges : pulse(role, spaces).badges;
+  const items = real.sections ? NAV[role].items.filter((n) => real.sections.includes(n.id)) : NAV[role].items;
+  const { badges } = real;
   const main = useRef(null);
   useEffect(() => {
     document.title = `${title} | ${t('بلاگرها')}`;
   }, [title, t]);
   return (
-    <div className={real ? 'shell desk-shell' : 'shell'} data-role={role}>
+    <div className={cover ? 'shell desk-shell covered' : 'shell desk-shell'} data-role={role}>
+      {cover && <div className="cover">{cover}</div>}
       <button type="button" className="skip" onClick={() => main.current?.focus()}>
         {t('پرش به محتوا')}
       </button>
@@ -440,14 +431,14 @@ export function Shell({ id, sub, title, action, children }) {
           <Back round />
           <div className="heading">
             <p>{sub}</p>
-            <h1 aria-live="polite">{title}</h1>
+            <h1 aria-live="polite">{rich || title}</h1>
           </div>
           <div className="tools">
             {action}
-            {real?.sample && <span className="tag">{t('نمونه')}</span>}
+            {real.sample && <span className="tag">{t('نمونه')}</span>}
             <ThemeButton />
             <LangButton />
-            {(!real || real.notes) && <Bell role={role} />}
+            {real.notes && <Bell />}
           </div>
         </header>
         <main ref={main} tabIndex={-1}>

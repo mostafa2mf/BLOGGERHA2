@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { Link, Shell, Split, useApp, useBack } from '../lib/app.jsx';
+import { Icon, Link, Shell, Split, useApp, useBack } from '../lib/app.jsx';
 import { Chips, Facts, Row, Shots, State, useLoad, useWords } from '../lib/kit.jsx';
-import Visits, { WORK, plain } from '../parts/Visits.jsx';
+import { STATUS, WORK } from '../lib/say.js';
+import Export from '../parts/Export.jsx';
+import Scan from '../parts/Scan.jsx';
+import Visits, { plain } from '../parts/Visits.jsx';
 import { gate } from './server.js';
 import { HOURS, STATE, daysAhead, details, planOf, tehranDay, tehranHour, tehranIso } from './words.js';
 import { draft } from './NewCampaign.jsx';
@@ -14,12 +17,16 @@ export default function Campaigns({ me }) {
   const load = useLoad(() => gate.act('data'), 'once');
   const rows = load.data?.campaigns || [];
   const cur = rows.find((r) => r.id === open) || rows[0];
+  const { say } = useApp();
+  const [scan, setScan] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const guests = (load.data?.invites || []).filter((v) => ['CONFIRMED', 'ATTENDED'].includes(v.status));
   return (
-    <Shell id="Campaigns" sub={t('برنامه‌ها و مهمان‌ها')} title={t('کمپین‌ها')}>
+    <Shell id="Campaigns" sub={t(me.details?.brand || me.name)} title={t('آفرها و مهمان‌ها')}>
       <Chips
         label="بخش"
         options={[
-          ['plans', 'برنامه‌ها'],
+          ['plans', 'آفرها'],
           ['guests', 'مهمان‌ها'],
         ]}
         value={part}
@@ -27,16 +34,49 @@ export default function Campaigns({ me }) {
       />
       <div className="under">
         {part === 'guests' ? (
-          <Visits role={me.role} />
+          <>
+            <div className="ways">
+              <button type="button" className="cta" disabled={!guests.length} onClick={() => setScan(true)}>
+                <Icon name="qr" />
+                {t('ثبت ورود مهمان')}
+              </button>
+              {guests.length > 0 && (
+                <Export
+                  name="guests"
+                  sheets={[
+                    {
+                      name: 'مهمان‌ها',
+                      rows: [['نام', 'آفر', 'زمان', 'وضعیت'], ...guests.map((v) => [v.blogger.name, v.campaign.title, time(v.campaign.starts_at), STATUS[v.status]])],
+                    },
+                  ]}
+                />
+              )}
+            </div>
+            <Visits key={turn} role={me.role} />
+            {scan && (
+              <Scan
+                guests={guests.map((v) => ({ id: v.id, name: v.blogger.name, status: v.status }))}
+                onClose={() => setScan(false)}
+                onGuest={async (g) => {
+                  const { error } = await gate.act('invite_update', { id: g.id, status: 'ATTENDED' });
+                  if (error) return error;
+                  say('ورود ثبت شد.');
+                  load.again();
+                  setTurn(turn + 1);
+                  return '';
+                }}
+              />
+            )}
+          </>
         ) : (
-          <Split back="همه برنامه‌ها">
-            <section className="card" aria-label={t('برنامه‌ها')}>
+          <Split back="همه آفرها">
+            <section className="card" aria-label={t('آفرها')}>
               {rows.map((c) => (
-                <Row key={c.id} on={c === cur} onOpen={() => setOpen(c.id)} name={c.title} line={time(c.starts_at)} tag={t(STATE[c.status])} late={['CHANGES', 'REJECTED'].includes(c.status)} />
+                <Row key={c.id} on={c === cur} onOpen={() => setOpen(c.id)} name={t(c.title)} line={time(c.starts_at)} tag={t(STATE[c.status])} late={['CHANGES', 'REJECTED'].includes(c.status)} />
               ))}
-              <State from={load} empty={!rows.length && 'هنوز برنامه‌ای نساخته‌ای.'} />
+              <State from={load} empty={!rows.length && 'هنوز آفری نساخته‌ای.'} />
               <Link to="/business/campaigns/new" className="cta wide-cta" onNavigate={() => draft.set(null)}>
-                {t('ساخت برنامه تازه')}
+                {t('ساخت آفر تازه')}
               </Link>
             </section>
             {cur && <Plan key={cur.id} c={cur} />}
@@ -56,9 +96,9 @@ function Plan({ c }) {
   const w = planOf(c.requirements);
   const k = report.data?.counts;
   return (
-    <section className="glass folder" aria-label={t('برنامه باز')}>
+    <section className="glass folder" aria-label={t('آفر باز')}>
       <p className="kind">{t(STATE[c.status])}</p>
-      <h2 dir="auto">{c.title}</h2>
+      <h2 dir="auto">{t(c.title)}</h2>
       {c.reason && ['CHANGES', 'REJECTED', 'INACTIVE'].includes(c.status) && (
         <p className="bad" dir="auto">
           {c.reason}
@@ -125,9 +165,9 @@ function Plan({ c }) {
   );
 }
 
-export function When({ day, from, to, onChange }) {
+export function When({ day, from, to, hoursOnly, onChange }) {
   const { t, lang } = useApp();
-  const days = [...new Set([...daysAhead(60), day])].sort();
+  const days = hoursOnly ? [] : [...new Set([...daysAhead(60), day])].sort();
   const name = new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR-u-ca-persian' : 'en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
   const hour = (label, key, value) => (
     <label>
@@ -143,7 +183,7 @@ export function When({ day, from, to, onChange }) {
   );
   return (
     <div className="fields">
-      <label>
+      {!hoursOnly && <label>
         <span>{t('روز')}</span>
         <select value={day} onChange={(e) => onChange({ day: e.target.value })}>
           {days.map((d) => (
@@ -152,7 +192,7 @@ export function When({ day, from, to, onChange }) {
             </option>
           ))}
         </select>
-      </label>
+      </label>}
       {hour('از ساعت', 'from', from)}
       {hour('تا ساعت', 'to', to)}
     </div>

@@ -1150,7 +1150,6 @@ i.s3 {
   }
 }
 
-
 /* Quiet, premium gallery treatment. The approval mark does not obscure the proof. */
 .shots-approved a {
   position: relative; display: block; border-radius: 14px;

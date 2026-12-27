@@ -2,31 +2,37 @@ import { useState } from 'react';
 import { Shell, useApp } from '../lib/app.jsx';
 import { useWords } from '../lib/kit.jsx';
 import { latin } from '../public/check.js';
-import { WORK, plain } from '../parts/Visits.jsx';
-import { Offer } from './Explore.jsx';
+import { WORK } from '../lib/say.js';
+import { plain } from '../parts/Visits.jsx';
+import City, { OPEN } from '../parts/Cities.jsx';
 import { When, span } from './Campaigns.jsx';
+import { OfferCard } from './Offer.jsx';
+import { Days } from './pieces.jsx';
 import Photos from './Photos.jsx';
 import { gate } from './server.js';
-import { KINDS, details, daysAhead, planOf, tehranDay, tehranHour } from './words.js';
+import { KINDS, LEAST, SEATS, details, daysAhead, hashesIn, planOf, tagsIn, tehranDay, tehranHour } from './words.js';
 
 let given = null;
-/** The programme opened for correction or as a pattern. */
+/** The offer opened for correction or as a pattern. */
 export const draft = { set: (c) => (given = c) };
 
 const start = (me, c) => {
   const near = daysAhead(8);
+  const note = c ? plain(c.requirements) : '';
   return {
     title: c?.title || '',
     offer: c?.offer || '',
     category: c?.category || (KINDS.includes(me.details?.category) ? me.details.category : KINDS[0]),
-    city: c?.city || me.details?.city || '',
+    city: OPEN.includes(c?.city) ? c.city : OPEN[0],
     address: c?.address || me.details?.address || '',
-    day: c && tehranDay(c.starts_at) >= near[0] ? tehranDay(c.starts_at) : near[5],
+    days: c?.id && tehranDay(c.starts_at) >= near[0] ? [tehranDay(c.starts_at)] : [],
     from: c ? tehranHour(c.starts_at) : '18:00',
     to: c ? tehranHour(c.ends_at) : '20:00',
-    capacity: String(c?.capacity || 5),
-    min_followers: String(c?.min_followers ?? 5000),
-    note: c ? plain(c.requirements) : '',
+    capacity: Math.min(SEATS, c?.capacity || SEATS),
+    min_followers: String(Math.max(LEAST, c?.min_followers || 0)),
+    note: note.replace(/[@#][\p{L}\p{N}_.\u200c]+/gu, '').replace(/ +/g, ' ').trim(),
+    tags: tagsIn(note).join(' '),
+    hashes: hashesIn(note).join(' '),
     description: c?.description || '',
     images: c?.images || [],
     work: c ? planOf(c.requirements) : { stories: 2, reels: 0, posts: 1, days: 7 },
@@ -43,20 +49,24 @@ export default function NewCampaign({ me }) {
   const [busy, setBusy] = useState(false);
   const put = (x) => setF((now) => ({ ...now, ...x }));
   const w = f.work;
-  const when = span(f);
+  const when = (day) => span({ ...f, day });
   const bad = {
-    title: f.title.trim().length < 3 && 'نام برنامه را بنویس.',
+    title: f.title.trim().length < 3 && 'نام آفر را بنویس.',
     offer: f.offer.trim().length < 3 && 'هدیه را بنویس.',
-    city: f.city.trim().length < 2 && 'شهر را بنویس.',
     address: f.address.trim().length < 5 && 'نشانی را کامل بنویس.',
     note: f.note.trim().length < 3 && 'بنویس چه محتوایی می‌خواهی.',
-    capacity: !(num(f.capacity) >= 1 && num(f.capacity) <= 1000) && 'یک عدد از ۱ تا ۱۰۰۰ بنویس.',
-    min_followers: !(num(f.min_followers) >= 0) && 'یک عدد بنویس.',
-    when: new Date(when.starts_at) < new Date() && 'این زمان گذشته است.',
+    min_followers: !(num(f.min_followers) >= LEAST) && 'کمترین عدد ۱۵۰ هزار است.',
+    when: (!f.days.length && 'دست‌کم یک روز انتخاب کن.') || (f.days.some((d) => new Date(when(d).starts_at) < new Date()) && 'این زمان گذشته است.'),
     work: !(w.stories + w.reels + w.posts) && 'دست‌کم یک محتوا لازم است.',
   };
   const faults = Object.values(bad).filter(Boolean).length;
   const wrong = (k) => tried && bad[k] && <em>{t(bad[k])}</em>;
+  const marks = (text, sign) =>
+    text
+      .split(/[\s،,]+/)
+      .filter(Boolean)
+      .map((x) => (x.startsWith(sign) ? x : sign + x))
+      .join(' ');
   const body = {
     ...(old?.id && { id: old.id }),
     title: f.title.trim(),
@@ -66,10 +76,9 @@ export default function NewCampaign({ me }) {
     campaign_type: 'تجربه حضوری',
     city: f.city.trim(),
     address: f.address.trim(),
-    ...when,
-    capacity: num(f.capacity) || 0,
+    capacity: f.capacity,
     min_followers: num(f.min_followers) || 0,
-    requirements: details(f.note, w),
+    requirements: details([f.note.trim(), marks(f.tags, '@'), marks(f.hashes, '#')].filter(Boolean).join(' '), w),
     is_free: true,
     images: f.images,
   };
@@ -78,12 +87,22 @@ export default function NewCampaign({ me }) {
     setTried(true);
     if (faults) return say('بخش‌های مشخص‌شده را کامل کن.');
     setBusy(true);
-    const { error } = await gate.act('campaign_save', body);
+    // one offer for each day, so every day has its own two seats
+    const left = [...f.days];
+    for (const day of f.days) {
+      const { error } = await gate.act('campaign_save', { ...body, ...when(day) });
+      if (error) {
+        // the days already sent are not sent again
+        put({ days: left });
+        setBusy(false);
+        return say(error);
+      }
+      left.shift();
+    }
     setBusy(false);
-    if (error) return say(error);
     given = null;
     go('/business/campaigns');
-    return say('برنامه به مدیر رسید. نتیجه همین‌جا می‌آید.');
+    return say('آفر به مدیر رسید. نتیجه همین‌جا می‌آید.');
   };
   const field = (k, label, more = {}) => (
     <label>
@@ -109,7 +128,7 @@ export default function NewCampaign({ me }) {
     </div>
   );
   return (
-    <Shell id="NewCampaign" sub={t('بعد از تأیید مدیر دیده می‌شود')} title={t(old?.id ? 'اصلاح برنامه' : 'برنامه تازه')}>
+    <Shell id="NewCampaign" sub={t('بعد از تأیید مدیر دیده می‌شود')} title={t(old?.id ? 'اصلاح آفر' : 'آفر تازه')}>
       {old?.id && old.reason && (
         <p className="heads-up">
           <span dir="auto">{old.reason}</span>
@@ -117,7 +136,7 @@ export default function NewCampaign({ me }) {
       )}
       <div className="build">
         <form className="form" onSubmit={send} noValidate>
-          {field('title', 'نام برنامه', { placeholder: t('مثلاً شام دو نفره افتتاح') })}
+          {field('title', 'نام آفر', { placeholder: t('مثلاً شام دو نفره افتتاح') })}
           {field('offer', 'هدیه برای بلاگر', { placeholder: t('مثلاً شام کامل برای دو نفر') })}
           <label>
             <span>{t('دسته')}</span>
@@ -129,12 +148,28 @@ export default function NewCampaign({ me }) {
               ))}
             </select>
           </label>
-          <When {...f} onChange={put} />
-          {wrong('when')}
-          <p className="muted">{t('بلاگرها هر برنامه را از هفت روز پیش از شروع می‌بینند.')}</p>
+          <fieldset>
+            <legend>{t(old?.id ? 'روز' : 'چه روزهایی؟')}</legend>
+            <Days days={daysAhead(15).slice(1)} many={!old?.id} value={old?.id ? f.days[0] : f.days} onPick={(d) => put({ days: old?.id ? [d || f.days[0]] : d })} />
+            {wrong('when')}
+          </fieldset>
+          <When {...f} hoursOnly onChange={put} />
+          <fieldset>
+            <legend>{t('هر روز چند مهمان؟')}</legend>
+            <div className="chips">
+              {[1, 2].map((x) => (
+                <button key={x} type="button" aria-pressed={f.capacity === x} onClick={() => put({ capacity: x })}>
+                  {n(x)} {t('مهمان')}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <p className="muted">{t('هر روز حداکثر ۲ مهمان می‌آید. بلاگرها هر آفر را از یک هفته قبل می‌بینند.')}</p>
           <div className="fields">
-            {field('city', 'شهر')}
-            {field('capacity', 'چند بلاگر؟', { inputMode: 'numeric', dir: 'ltr' })}
+            <div>
+              <span className="label">{t('شهر')}</span>
+              <City value={f.city} onPick={(city) => put({ city })} />
+            </div>
             {field('min_followers', 'حداقل فالوور', { inputMode: 'numeric', dir: 'ltr' })}
           </div>
           {field('address', 'نشانی')}
@@ -147,6 +182,8 @@ export default function NewCampaign({ me }) {
             {wrong('work')}
           </fieldset>
           {field('note', 'شرایط محتوا', { rows: 3, placeholder: t('مثلاً نام مجموعه تگ شود') })}
+          {field('tags', 'حساب‌هایی که تگ شوند', { dir: 'ltr', placeholder: '@yourpage' })}
+          {field('hashes', 'هشتگ‌ها، اختیاری', { placeholder: '#بلاگرها' })}
           {field('description', 'توضیح بیشتر، اختیاری', { rows: 2 })}
           <fieldset>
             <legend>{t('عکس‌ها')}</legend>
@@ -158,7 +195,7 @@ export default function NewCampaign({ me }) {
         </form>
         <aside className="look" aria-label={t('پیش‌نمایش')}>
           <p className="muted">{t('بلاگر این را می‌بیند')}</p>
-          <Offer c={{ ...body, title: f.title || t('نام برنامه'), offer: f.offer || '…' }} />
+          <OfferCard o={{ ...body, title: f.title || t('نام آفر'), offer: f.offer || '…', place: me.details?.brand || me.name, days: (f.days.length ? f.days : [daysAhead(2)[1]]).map((d) => ({ ...when(d) })) }} />
         </aside>
       </div>
     </Shell>

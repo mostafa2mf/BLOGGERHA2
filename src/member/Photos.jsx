@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Icon, useApp } from '../lib/app.jsx';
 import { useWords } from '../lib/kit.jsx';
 import { smaller } from '../lib/media.js';
-import { Cover } from './Explore.jsx';
+import { Cover } from './pieces.jsx';
 import { gate } from './server.js';
 
 /** Up to five photos in the member's own folder. */
