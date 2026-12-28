@@ -97,7 +97,10 @@ export default function Sprite() {
         <symbol id="down" viewBox="0 0 24 24">
           <path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14" />
         </symbol>
-        <symbol id="qr" viewBox="0 0 24 24">
+        <symbol id="copy" viewBox="0 0 24 24">
+        <path d="M9 9h10v11H9zM15 9V4H5v11h4" />
+      </symbol>
+      <symbol id="qr" viewBox="0 0 24 24">
           <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500H14zM17.500 17.500H20V20h-2.500zM14 20h.500M20 14v.500" />
         </symbol>
         <symbol id="close" viewBox="0 0 24 24">

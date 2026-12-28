@@ -7,6 +7,7 @@ import { liveAdminRoadmap } from './admin-adapter.mjs';
 // The production RPC checks active ADMIN and MFA on every operation.
 const liveRoadmap = liveAdminRoadmap({act:nativeAct,run},true);
 import RoadmapDesk from './RoadmapDesk.jsx';
+import { Lately, Welcome } from './HomeBoard.jsx';
 
 const KIND = { user: 'عضویت', campaign: 'کمپین', review: 'ریویو', profile: 'تغییر پروفایل' };
 const TABS = [['', 'همه'], ...Object.entries(KIND)];
@@ -337,12 +338,15 @@ export default function Desk({ me }) {
           </section>
         );
   if(preview)return (
-    <Shell id="Admin" sub={t('میز مدیر')} title={t('تصمیم‌ها و برنامه‌ریزی')}>
+    <Shell id="Admin" sub={t('میز مدیر')} title={t('داشبورد')}>
+      <Welcome me={me} total={total} urgent={sample?(full.data?.rows||[]).filter(r=>r.priority==='urgent').length:Number(full.data?.urgent_count||0)} unanswered={joins.data?.unanswered} x={all.data} ready={!!full.data} />
       <RoadmapDesk sample={sample} api={{act,look}} rows={rows} fullRows={full.data?.rows||[]} urgentCount={full.data?.urgent_count} queue={queue} total={total} filterSettled={filterSettled}
         tabs={TABS} kind={kind} setKind={setKind} text={text} setText={setText} priority={priority} setPriority={setPriority}
         page={page} setPage={(next)=>{setPicked(null);setOpen(null);setPage(next);}}
         picked={picked||[]} setPicked={setPicked} busy={busy} onBulk={many} bulkResult={bulkResult}
         open={open} setOpen={setOpen} detail={detail} closeDetail={()=>{setOpen(null);setMode(null);}} />
+      {all.data && charts}
+      <Lately />
     </Shell>
   );
   return (

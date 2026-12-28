@@ -3,7 +3,7 @@ import { Icon, Shell, useApp, useBack } from '../lib/app.jsx';
 import { Chips, Pages, Reason, Search, State, useCalmText, useLoad, useWords } from './kit.jsx';
 import { act, look } from './server.js';
 
-const ACTION = {
+export const ACTION = {
   USER_ACTIVE: 'عضویت تأیید شد',
   USER_REJECTED: 'عضویت رد شد',
   USER_BLOCKED: 'عضو غیرفعال شد',
@@ -55,13 +55,17 @@ const KIND = [
   ['INVITE', 'همکاری‌ها'],
   ['REVIEW', 'ریویوها'],
 ];
-const SIGN = [
+export const SIGN = [
   [/USER|STATUS|REGISTR|PROFILE|STAFF|ADMIN/, 'user'],
   [/CAMPAIGN/, 'flag'],
   [/INVITE|WAITLIST/, 'date'],
   [/REVIEW|DELIVERY/, 'cam'],
   [/CHAT|NOTE|ASSIGN/, 'chat'],
 ];
+export const actionName = (a) => {
+  const step = a.match(/^STATUS:\w+>(\w+)$/)?.[1];
+  return ACTION[a] || (step ? ACTION['USER_' + step] : '') || a;
+};
 const back = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
 
 export default function Past() {
@@ -86,10 +90,7 @@ export default function Past() {
     bin.again();
     log.again();
   };
-  const name = (a) => {
-    const step = a.match(/^STATUS:\w+>(\w+)$/)?.[1];
-    return t(ACTION[a] || (step ? ACTION['USER_' + step] : '') || a);
-  };
+  const name = (a) => t(actionName(a));
   return (
     <Shell id="History" sub={t('فقط مدیر اصلی')} title={t('تاریخچه و بازیابی')}>
       <div className="tools-row">

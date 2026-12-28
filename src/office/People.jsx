@@ -1,19 +1,30 @@
 import { useEffect, useState } from 'react';
-import { Icon, Shell, Split, useApp, useBack } from '../lib/app.jsx';
+import { Icon, Sheet, Shell, Split, useApp, useBack } from '../lib/app.jsx';
 import Export from '../parts/Export.jsx';
 import { Switch } from '../parts/Profile.jsx';
 import { Memos, openTalk } from './Chats.jsx';
-import { Chips, Face, Facts, Pages, Reason, Row, Search, Shots, State, useCalmText, useLoad, useWords } from './kit.jsx';
+import { Face, Facts, Reason, Search, Shots, State, useLoad, useWords } from './kit.jsx';
 import AddMember from './AddMember.jsx';
 import { openMember, wantedMember } from './member-link.js';
-import { act, look, run } from './server.js';
+import { act, everyone, look, run, sendReset } from './server.js';
 
 const GROUP = [
-  ['', 'همه'],
-  ['BLOGGER', 'بلاگر'],
-  ['BUSINESS', 'کسب‌وکار'],
+  ['BLOGGER', 'بلاگرها'],
+  ['BUSINESS', 'کسب‌وکارها'],
   ['STAFF', 'کارکنان'],
+  ['', 'همه'],
 ];
+const WHO = { ADMIN: 'مدیر اصلی', STAFF: 'کارمند', BUSINESS: 'کسب‌وکار', BLOGGER: 'بلاگر' };
+const SORT = { new: 'تازه‌ترین', name: 'نام', fans: 'فالوور' };
+/** The Instagram name inside a profile link. */
+export const pageOf = (r) => /^https:\/\/(?:www\.)?instagram\.com\/([\w.]+)\/?$/.exec(r?.details?.instagram || '')?.[1];
+const plain = (x) =>
+  String(x || '')
+    .toLowerCase()
+    .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک');
+const abroad = (phone) => String(phone).replace(/\D/g, '').replace(/^0(?=9)/, '98');
 export const STATUS = { ACTIVE: 'فعال', PENDING: 'منتظر تأیید', REJECTED: 'برگشته یا رد شده', BLOCKED: 'غیرفعال', DELETED: 'حذف‌شده' };
 const RIGHTS = { approvals: 'تأییدها', messages: 'پیام‌ها', management: 'مدیریت اعضا', analytics: 'آمار' };
 const INVITE = {
@@ -31,27 +42,46 @@ export { INVITE };
 export default function People({ me }) {
   const { t, n, day, comma } = useWords();
   const { say, go: move } = useApp();
-  const [role, setRole] = useState('');
+  const [want] = useState(wantedMember);
+  const [role, setRole] = useState(want?.id ? '' : want?.role || 'BLOGGER');
   const [status, setStatus] = useState('');
-  const [text, setText] = useState(() => wantedMember()?.name || '');
-  const [page, setPage] = useState(0);
-  const [open, setOpen] = useState(() => wantedMember()?.id || null);
+  const [city, setCity] = useState('');
+  const [sort, setSort] = useState('new');
+  const [text, setText] = useState('');
+  const [open, setOpen] = useState(want?.id || null);
   const [mode, setMode] = useState(null);
+  // the member being switched off from the list
+  const [off, setOff] = useState(null);
   const [memo, setMemo] = useState('');
   const [busy, setBusy] = useState(false);
-  const search = useCalmText(text);
   const team = role === 'STAFF';
-  const list = useLoad(async () => {
-    if (!team) return look('members', { role, status, search, page });
-    const { data, error } = await act('data', { search });
-    return error ? { error } : { data: { rows: data.users.filter((u) => ['ADMIN', 'STAFF'].includes(u.role)) } };
-  }, [role, status, search, page].join());
-  const rows = list.data?.rows || [];
+  const all = useLoad(everyone, 'all');
+  const crew = useLoad(async () => {
+    if (!team) return { data: null };
+    const { data, error } = await act('data', { search: '' });
+    return error ? { error } : { data: data.users.filter((u) => ['ADMIN', 'STAFF'].includes(u.role)) };
+  }, String(team));
+  const list = team ? crew : all;
+  const members = all.data?.rows || [];
+  const count = (id) => (id === 'STAFF' ? '' : members.filter((r) => !id || r.role === id).length);
+  const cities = [...new Set(members.filter((r) => !role || r.role === role).map((r) => r.details?.city))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fa'));
+  const needle = plain(text.trim());
+  const rows = (team ? crew.data || [] : members)
+    .filter((r) => team || !role || r.role === role)
+    .filter((r) => team || !status || r.status === status)
+    .filter((r) => team || !city || r.details?.city === city)
+    .filter((r) => !needle || [r.name, r.email, pageOf(r), r.details?.brand, r.details?.phone, r.details?.city, r.details?.category].some((x) => plain(x).includes(needle)))
+    .sort((a, b) =>
+      sort === 'name'
+        ? a.name.localeCompare(b.name, 'fa')
+        : sort === 'fans'
+          ? (Number(b.details?.followers) || 0) - (Number(a.details?.followers) || 0)
+          : new Date(b.created_at) - new Date(a.created_at),
+    );
   const cur = rows.find((r) => r.id === open) || rows[0];
   const id = cur?.id;
   const member = cur && !['ADMIN', 'STAFF'].includes(cur.role);
   const file = useLoad(async () => (member ? look('member', { id }) : { data: null }), id || '');
-  useEffect(() => setPage(0), [role, status, search]);
   useEffect(() => {
     openMember(null);
   }, []);
@@ -59,7 +89,7 @@ export default function People({ me }) {
     setMode(null);
     setMemo('');
   }, [id]);
-  useBack(!!mode, () => setMode(null));
+  useBack(mode === 'DELETED', () => setMode(null));
 
   const go = async (action, payload, words) => {
     setBusy(true);
@@ -68,28 +98,84 @@ export default function People({ me }) {
     say(error || words);
     if (error) return;
     setMode(null);
+    setOff(null);
     setMemo('');
     list.again();
     file.again();
   };
   const decide = (next, reason, words) => go('decision', { kind: 'user', status: next, reason }, words);
   const d = cur?.details || {};
-  const insta = /^https:\/\/(?:www\.)?instagram\.com\/([\w.]+)\/?$/.exec(d.instagram || '')?.[1];
+  const insta = pageOf(cur);
+  const named = (r) => (r.role === 'BUSINESS' && r.details?.brand) || r.name;
+  // on: at once. off: a reason first, because the member reads it.
+  const flip = (r) => (r.status === 'ACTIVE' ? setOff(r) : go('decision', { id: r.id, kind: 'user', status: 'ACTIVE', reason: '' }, 'حساب فعال شد.'));
+  const copy = (words) =>
+    navigator.clipboard?.writeText(words).then(
+      () => say('کپی شد.'),
+      () => say('کپی نشد.'),
+    );
+  const talkTo = async () => {
+    const { data, error } = await run('chat_start_v1', { member: id });
+    if (error) return say(error);
+    openTalk(data);
+    return move('/admin/messages');
+  };
+  const line = (what, shown = what) =>
+    what && (
+      <span className="copy-line">
+        {shown}
+        <button type="button" className="round" aria-label={t('کپی')} onClick={() => copy(what)}>
+          <Icon name="copy" size={18} />
+        </button>
+      </span>
+    );
   const boss = me.role === 'ADMIN';
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(!!want?.add);
 
   return (
-    <Shell id="Members" sub={t('اعضا و کارکنان')} title={t('اعضا و کارکنان')}>
+    <Shell id="Members" sub={t('اعضا و کارکنان')} title={t('دفترچه اعضا')}>
       {boss && (
         <button type="button" className="cta add-one" onClick={() => setAdding(true)}>
           <Icon name="plus" />
           {t('افزودن بلاگر یا کسب‌وکار')}
         </button>
       )}
-      {adding && <AddMember onClose={() => setAdding(false)} onDone={list.again} />}
+      {adding && <AddMember onClose={() => setAdding(false)} onDone={all.again} />}
+      <div className="who-tabs" role="group" aria-label={t('گروه')}>
+        {GROUP.map(([g, name]) => (
+          <button key={g} type="button" aria-pressed={g === role} onClick={() => (setRole(g), setCity(''), setOpen(null))}>
+            {t(name)}
+            {count(g) !== '' && all.data && <b>{n(count(g))}</b>}
+          </button>
+        ))}
+      </div>
       <div className="tools-row">
-        <Search label="جستجوی نام یا ایمیل" value={text} onChange={setText} />
-        <Chips label="گروه" options={GROUP} value={role} onPick={setRole} />
+        <Search label="نام، پیج، موبایل یا ایمیل" value={text} onChange={setText} />
+        {!team && cities.length > 1 && (
+          <label className="pick-one">
+            <span className="only-heard">{t('شهر')}</span>
+            <select value={city} onChange={(e) => setCity(e.target.value)}>
+              <option value="">{t('همه شهرها')}</option>
+              {cities.map((c) => (
+                <option key={c} value={c}>
+                  {t(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="pick-one">
+          <span className="only-heard">{t('ترتیب')}</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            {Object.entries(SORT)
+              .filter(([k]) => k !== 'fans' || role === 'BLOGGER')
+              .map(([k, name]) => (
+                <option key={k} value={k}>
+                  {t('ترتیب')}: {t(name)}
+                </option>
+              ))}
+          </select>
+        </label>
         {!team && (
           <label className="pick-one">
             <span className="only-heard">{t('وضعیت')}</span>
@@ -110,11 +196,17 @@ export default function People({ me }) {
             {
               name: 'اعضا',
               rows: [
-                ['نام', 'گروه', 'شهر', 'وضعیت', 'فالوور'],
+                ['نام', 'نام مجموعه', 'گروه', 'پیج', 'موبایل', 'ایمیل', 'شهر', 'دسته', 'نشانی', 'وضعیت', 'فالوور'],
                 ...rows.map((r) => [
                   r.name,
-                  t(GROUP.find((g) => g[0] === r.role)?.[1] || 'مدیر اصلی'),
+                  r.details?.brand || '',
+                  t(WHO[r.role]),
+                  pageOf(r) || '',
+                  r.details?.phone || '',
+                  r.email || '',
                   r.details?.city || '',
+                  r.details?.category || '',
+                  r.details?.address || '',
                   t(STATUS[r.status]),
                   Number(r.details?.followers) || 0,
                 ]),
@@ -124,50 +216,115 @@ export default function People({ me }) {
         />
       )}
       </div>
-      <Split back="همه اعضا">
+      <Split back="همه اعضا" start={!!want?.id}>
         <section aria-label={t('فهرست اعضا')} className="card">
-          {rows.map((r) => (
-            <Row
-              key={r.id}
-              on={r === cur}
-              onOpen={() => setOpen(r.id)}
-              name={r.name}
-              path={r.images?.[0]}
-              line={[
-                t(r.role === 'ADMIN' ? 'مدیر اصلی' : r.role === 'STAFF' ? 'کارمند' : r.role === 'BUSINESS' ? 'کسب‌وکار' : 'بلاگر'),
-                r.details?.city,
-                r.details?.followers && n(r.details.followers) + ' ' + t('فالوور'),
-              ]
-                .filter(Boolean)
-                .join(comma)}
-              tag={r.status === 'ACTIVE' ? '' : t(STATUS[r.status])}
-              late={r.status !== 'ACTIVE'}
-            />
-          ))}
+          <div className="people">
+            {rows.map((r) => (
+              <div key={r.id} className="person" data-off={r.status === 'BLOCKED' || undefined}>
+                <button type="button" className="case" aria-pressed={r === cur} onClick={() => setOpen(r.id)}>
+                  <Face name={named(r)} path={r.images?.[0]} />
+                  <span>
+                    <strong dir="auto">{named(r)}</strong>
+                    {pageOf(r) && <span className="page-name"><bdi>@{pageOf(r)}</bdi></span>}
+                    <small>
+                      {[
+                        (!role || team) && t(WHO[r.role]),
+                        r.role === 'BUSINESS' && r.details?.brand && r.details.brand !== r.name && r.name,
+                        r.details?.followers && n(r.details.followers) + ' ' + t('فالوور'),
+                        r.details?.city && t(r.details.city),
+                      ]
+                        .filter(Boolean)
+                        .join(comma)}
+                    </small>
+                  </span>
+                  {!['ACTIVE', 'BLOCKED'].includes(r.status) && <em className="late">{t(STATUS[r.status])}</em>}
+                </button>
+                {['BLOGGER', 'BUSINESS'].includes(r.role) && ['ACTIVE', 'BLOCKED'].includes(r.status) && (
+                  <button type="button" role="switch" className="mini-switch" aria-checked={r.status === 'ACTIVE'} aria-label={t('فعال بودن') + ' ' + named(r)} disabled={busy} onClick={() => flip(r)}>
+                    <i aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
           <State from={list} empty={!rows.length && 'کسی با این مشخصات پیدا نشد.'} />
-          <Pages page={page} more={list.data?.has_more} onGo={setPage} />
+          {!team && all.data?.more && <p className="state">{t('فقط ۵۰۰ عضو تازه‌تر اینجا دیده می‌شوند.')}</p>}
         </section>
         {cur && (
           <section aria-label={t('پرونده عضو')} className="glass folder" aria-busy={busy}>
-            <div className="who-head">
-              <Face name={cur.name} path={cur.images?.[0]} />
-              <h2 dir="auto">{cur.name}</h2>
+            <div className="who-hero">
+              <Face name={named(cur)} path={cur.images?.[0]} />
+              <h2 dir="auto">{named(cur)}</h2>
+              {insta && (
+                <a href={d.instagram} target="_blank" rel="noreferrer">
+                  <bdi>@{insta}</bdi>
+                </a>
+              )}
+              <p>
+                <em data-is={cur.status}>{t(STATUS[cur.status])}</em>
+                <em>{t(WHO[cur.role])}</em>
+              </p>
+              {member && (
+                <div className="who-quick">
+                  {d.phone && (
+                    <a href={'tel:' + d.phone}>
+                      <Icon name="phone" />
+                      {t('تماس')}
+                    </a>
+                  )}
+                  {d.phone && (
+                    <a href={'https://wa.me/' + abroad(d.phone)} target="_blank" rel="noreferrer">
+                      <Icon name="share" />
+                      {t('واتساپ')}
+                    </a>
+                  )}
+                  {cur.email && (
+                    <a href={'mailto:' + cur.email}>
+                      <Icon name="mail" />
+                      {t('ایمیل')}
+                    </a>
+                  )}
+                  {cur.status === 'ACTIVE' && (boss || me.permissions?.includes('messages')) && (
+                    <button type="button" disabled={busy} onClick={talkTo}>
+                      <Icon name="chat" />
+                      {t('پیام')}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
+            {member && ['ACTIVE', 'BLOCKED'].includes(cur.status) && (
+              <Switch on={cur.status === 'ACTIVE'} onFlip={() => !busy && flip(cur)}>
+                {t('حساب فعال است و می‌تواند وارد شود')}
+              </Switch>
+            )}
+            <h3 className="part">{t('مشخصات')}</h3>
             <Facts
               rows={[
-                ['وضعیت', t(STATUS[cur.status])],
-                ['دلیل', cur.reason],
-                ['ایمیل', cur.email],
-                ['موبایل', d.phone && <a href={'tel:' + d.phone}>{d.phone}</a>],
-                ['اینستاگرام', insta && <a href={d.instagram} target="_blank" rel="noreferrer">@{insta}</a>],
+                ['نام', cur.name],
                 ['نام مجموعه', d.brand],
+                ['موبایل', line(d.phone)],
+                ['ایمیل', line(cur.email)],
+                ['نشانی', line(d.address)],
                 ['شهر', d.city],
                 ['دسته', d.category],
                 ['فالوور', d.followers && n(d.followers)],
-                ['نشانی', d.address],
+                ['سایت', d.website],
+                ['توضیح', d.description],
+                ['دلیل', cur.reason],
                 ['عضویت از', day(cur.created_at)],
               ]}
             />
+            {member && boss && (
+              <div className="key-box">
+                <h3 className="part">{t('ورود و رمز')}</h3>
+                <p>{t('رمز عضو قفل‌شده ذخیره می‌شود و هیچ‌کس نمی‌تواند آن را ببیند. اگر یادش رفته، لینک ساخت رمز تازه را برایش بفرست.')}</p>
+                <button type="button" className="ghost full" disabled={busy} onClick={() => setMode('RESET')}>
+                  <Icon name="lock" size={20} />
+                  {t('فرستادن لینک رمز تازه')}
+                </button>
+              </div>
+            )}
             {cur.role === 'STAFF' && (
               <div className="rights">
                 <h3>{t('دسترسی‌ها')}</h3>
@@ -201,29 +358,9 @@ export default function People({ me }) {
             )}
             {!mode && (
               <div className="acts">
-                {member && cur.status === 'ACTIVE' && (boss || me.permissions?.includes('messages')) && (
-                  <button
-                    type="button"
-                    className="cta"
-                    disabled={busy}
-                    onClick={async () => {
-                      const { data, error } = await run('chat_start_v1', { member: id });
-                      if (error) return say(error);
-                      openTalk(data);
-                      return move('/admin/messages');
-                    }}
-                  >
-                    {t('پیام به عضو')}
-                  </button>
-                )}
-                {member && cur.status === 'ACTIVE' && (
-                  <button type="button" className="ghost no" onClick={() => setMode('BLOCKED')}>
-                    {t('غیرفعال کردن')}
-                  </button>
-                )}
-                {member && ['BLOCKED', 'REJECTED', 'PENDING'].includes(cur.status) && (
+                {member && ['REJECTED', 'PENDING'].includes(cur.status) && (
                   <button type="button" className="cta" disabled={busy} onClick={() => decide('ACTIVE', '', 'حساب فعال شد.')}>
-                    {t(cur.status === 'BLOCKED' ? 'فعال کردن دوباره' : 'فعال کردن')}
+                    {t('فعال کردن')}
                   </button>
                 )}
                 {member && boss && (
@@ -249,17 +386,13 @@ export default function People({ me }) {
                 )}
               </div>
             )}
-            {mode && (
+            {mode === 'DELETED' && (
               <Reason
-                title={mode === 'BLOCKED' ? 'دلیل غیرفعال کردن چیست؟' : 'دلیل حذف چیست؟ تا بازیابی، در سطل می‌ماند.'}
-                quick={
-                  mode === 'BLOCKED'
-                    ? ['بی‌احترامی به طرف مقابل', 'حاضر نشدن بدون خبر', 'اطلاعات نادرست']
-                    : ['درخواست خود عضو', 'حساب تکراری']
-                }
+                title="دلیل حذف چیست؟ تا بازیابی، در سطل می‌ماند."
+                quick={['درخواست خود عضو', 'حساب تکراری']}
                 danger
-                action={mode === 'BLOCKED' ? 'غیرفعال کردن' : 'حذف'}
-                onSend={(r) => decide(mode, r, mode === 'BLOCKED' ? 'غیرفعال شد.' : 'حذف شد.')}
+                action="حذف"
+                onSend={(r) => decide('DELETED', r, 'حذف شد.')}
                 onClose={() => setMode(null)}
               />
             )}
@@ -275,6 +408,49 @@ export default function People({ me }) {
           </section>
         )}
       </Split>
+      {off && (
+        <Sheet label={t('غیرفعال کردن')} onClose={() => setOff(null)}>
+          <h2 dir="auto">
+            {t('غیرفعال کردن')} {named(off)}
+          </h2>
+          <Reason
+            title="دلیل غیرفعال کردن چیست؟"
+            quick={['بی‌احترامی به طرف مقابل', 'حاضر نشدن بدون خبر', 'اطلاعات نادرست']}
+            danger
+            action="غیرفعال کردن"
+            onSend={(r) => go('decision', { id: off.id, kind: 'user', status: 'BLOCKED', reason: r }, 'غیرفعال شد.')}
+            onClose={() => setOff(null)}
+          />
+        </Sheet>
+      )}
+      {mode === 'RESET' && cur && (
+        <Sheet label={t('فرستادن لینک رمز تازه')} onClose={() => setMode(null)}>
+          <h2>{t('لینک رمز تازه فرستاده شود؟')}</h2>
+          <p>{t('یک ایمیل با لینک یک‌بارمصرف می‌رود و خودش رمز تازه می‌سازد. رمز فعلی‌اش تا آن موقع کار می‌کند.')}</p>
+          <p>
+            <bdi>{cur.email}</bdi>
+          </p>
+          <div className="acts">
+            <button
+              type="button"
+              className="cta"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                const problem = await sendReset(cur.email);
+                setBusy(false);
+                say(problem || 'لینک فرستاده شد.');
+                if (!problem) setMode(null);
+              }}
+            >
+              {t('فرستادن')}
+            </button>
+            <button type="button" className="ghost" onClick={() => setMode(null)}>
+              {t('برگشت')}
+            </button>
+          </div>
+        </Sheet>
+      )}
     </Shell>
   );
 }

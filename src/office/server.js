@@ -211,6 +211,20 @@ export async function newPassword(password) {
   return answer;
 }
 
+/** Sends a member the email that lets them choose a new password. The office never sees a password. */
+export const sendReset = async (email) => (now.sample ? '' : (await call((a) => a.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/reset-password' }))).error || '');
+/** Every member, newest first, up to 500. */
+export async function everyone() {
+  let rows = [];
+  for (let page = 0; page < 25; page += 1) {
+    const { data, error } = await look('members', { page });
+    if (error) return { error };
+    rows = [...rows, ...data.rows.filter((r) => !rows.some((x) => x.id === r.id))];
+    if (!data.has_more) return { data: { rows } };
+  }
+  return { data: { rows, more: true } };
+}
+
 /** Adds a member who can sign in at once, with the password shown to the office. */
 export async function add(who, password) {
   if (now.sample) return { data: { id: enrol(who, 'ACTIVE') } };

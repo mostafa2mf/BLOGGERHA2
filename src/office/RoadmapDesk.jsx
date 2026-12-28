@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useWords } from '../lib/kit.jsx';
-import { Sheet, useApp } from '../lib/app.jsx';
+import { Face, useWords } from '../lib/kit.jsx';
+import { Icon, Sheet, useApp } from '../lib/app.jsx';
 import { Chips, Search } from '../lib/kit.jsx';
 
 const DAY=86400000, SHIFT=3.5*3600000;
@@ -96,12 +96,13 @@ export default function RoadmapDesk({sample=true,api,rows,fullRows,urgentCount,q
  const flip=(k)=>setPicked(selected.includes(k)?selected.filter(x=>x!==k):[...selected,k]);
  const ready=filterSettled&&!queue.busy&&!queue.error&&!busy;
  const toWeek=()=>document.getElementById('week')?.scrollIntoView({behavior:'smooth',block:'start'});
+ const toQueue=()=>document.getElementById('queue')?.scrollIntoView({behavior:'smooth',block:'start'});
  const bulkRows=bulkResult?.results||[];
  return <div className="desk-x">
   <div className="rd-metrics">
-   {[[total,'پرونده منتظر',()=>{setText('');setKind('');change(setPriority,'');}],[urgent,'فوری',()=>change(setPriority,'urgent')],[stats.appointments,'قرار این هفته',toWeek],[stats.free,'جای خالی',toWeek]].map(([value,label,onClick],i)=><button type="button" className={'rd-stat '+(i===1&&value?'urgent':'')} key={label} onClick={onClick}><b>{n(value)}</b><span>{t(label)}</span></button>)}
+   {[[total,'پرونده منتظر',()=>{setText('');setKind('');change(setPriority,'');toQueue();},'desk'],[urgent,'فوری',()=>{change(setPriority,'urgent');toQueue();},'warn'],[stats.appointments,'قرار این هفته',toWeek,'date'],[stats.free,'جای خالی',toWeek,'user']].map(([value,label,onClick,icon],i)=><button type="button" className={'rd-stat '+(i===1&&value?'urgent':'')} key={label} onClick={onClick}><i><Icon name={icon} size={20}/></i><b>{n(value)}</b><span>{t(label)}</span></button>)}
   </div>
-  <section className="rd-panel" aria-label={t('صف تصمیم')}>
+  <section className="rd-panel" id="queue" aria-label={t('صف تصمیم')}>
    <div className="rd-heading"><h2>{t('صف تصمیم')}</h2><button type="button" className="ghost" aria-pressed={priority==='urgent'} onClick={()=>change(setPriority,priority==='urgent'?'':'urgent')}>{t(priority==='urgent'?'نمایش همه':'فقط فوری‌ها')}</button></div>
    <Chips label="نوع پرونده" options={tabs.map(([id,label])=>[id,id==='campaign'?'آفر':id==='review'?'گزارش':label])} value={kind} onPick={v=>change(setKind,v)}/>
    <Search label="جستجوی نام، شهر یا دسته" value={text} onChange={v=>change(setText,v)}/>
@@ -110,7 +111,7 @@ export default function RoadmapDesk({sample=true,api,rows,fullRows,urgentCount,q
    <div className="rd-list">
     {rows.map(r=><div key={keyOf(r)} className="rd-row case" data-case={keyOf(r)}>
      <label className="rd-tick"><input type="checkbox" aria-label={t('انتخاب')+' '+r.title} checked={selected.includes(keyOf(r))} disabled={!ready} onChange={()=>flip(keyOf(r))}/></label>
-     <button type="button" className="rd-name" disabled={!ready} onClick={()=>setOpen(keyOf(r))}><strong dir="auto">{r.title}</strong><small>{t(kindFa[r.kind]||r.kind)}</small></button>
+     <button type="button" className="rd-name" disabled={!ready} onClick={()=>setOpen(keyOf(r))}><Face name={r.title} path={r.current?.images?.[0]}/><span><strong dir="auto">{r.title}</strong><small>{t(kindFa[r.kind]||r.kind)}{r.kind==='user'&&'، '+t(r.current?.role==='BUSINESS'?'کسب‌وکار':'بلاگر')}</small></span></button>
      <span className={'rd-age '+(r.priority==='urgent'?'hot':'')}>{r.priority==='urgent'?t('فوری')+'، ':''}{ago(r.created_at)}</span>
     </div>)}
    </div>

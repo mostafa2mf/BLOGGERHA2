@@ -464,10 +464,10 @@ export function Logo() {
 }
 
 /** A list beside its detail. On phones it shows one at a time, with a way back. */
-export function Split({ children, back }) {
+export function Split({ children, back, start = false }) {
   const { t } = useApp();
   const wide = useWide(960);
-  const [picked, setPicked] = useState(false);
+  const [picked, setPicked] = useState(start);
   const spot = useRef(null);
   const last = useRef(null);
   const [list, detail] = Children.toArray(children);
