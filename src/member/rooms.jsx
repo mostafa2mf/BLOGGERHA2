@@ -52,7 +52,14 @@ function room(Screen, props) {
       const mine = ++turn.current;
       flight.current = true;
       try {
-        const [news, letters] = await Promise.all([gate.act('notifications'), gate.read(`messages?select=id&read_at=is.null&sender_id=neq.${id}&limit=20`)]);
+        let news,letters,exact;
+        if (sample) [news,letters]=await Promise.all([gate.act('notifications'),gate.read(`messages?select=id&read_at=is.null&sender_id=neq.${id}&limit=20`)]);
+        else {
+          const result=await gate.run('member_notice_state_v1');
+          const data=result?.data;
+          if (result?.error || !Array.isArray(data?.notes) || !Number.isSafeInteger(data.notice_unread)||data.notice_unread<0 || !Number.isSafeInteger(data.chat_unread)||data.chat_unread<0) return;
+          news={data:data.notes}; exact=data;
+        }
         if (!active.current || mine !== turn.current) return;
         if (!news?.error && Array.isArray(news?.data))
           setNotes(
@@ -63,14 +70,15 @@ function room(Screen, props) {
               to: (PLACE.find(([re]) => re.test(x.route || '')) || PLACE[/کمپین|آفر/.test(x.body) ? 1 : 0])[1][area],
             })),
           );
-        if (!news?.error && Array.isArray(news?.data)) setNoticeUnread(news.data.filter(x => !x.read_at).length);
+        if (exact) {setNoticeUnread(exact.notice_unread);setUnread(exact.chat_unread);}
+        else if (!news?.error && Array.isArray(news?.data)) setNoticeUnread(news.data.filter(x => !x.read_at).length);
         if (!letters?.error && Array.isArray(letters?.data)) setUnread(letters.data.length);
       } catch {
         // A transient failure leaves this account's previously loaded information visible.
       } finally {
         if (mine === turn.current) flight.current = false;
       }
-    }, [id, area]);
+    }, [id, area,sample]);
     useEffect(() => {
       active.current = true;
       load();

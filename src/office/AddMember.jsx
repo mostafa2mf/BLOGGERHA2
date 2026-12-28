@@ -26,7 +26,7 @@ export default function AddMember({ onClose, onDone }) {
     phone: !/^9\d{9}$/.test(f.phone) && 'شماره کامل نیست، مثلاً ۰۹۱۲۳۴۵۶۷۸۹',
     email: !mailOk(f.email) && 'ایمیل کامل نیست، مثلاً name@example.com',
     page: !pageOk(f.page) && 'شناسه یا لینک صفحه را بنویس.',
-    ...(blogger && { fans: !(Number(f.fans) >= LEAST) && 'عضویت بلاگر از ۱۵۰ هزار فالوور شروع می‌شود.' }),
+    ...(blogger && { fans: !(Number(f.fans) >= LEAST) && 'عضویت بلاگر از ۱۰۰ هزار فالوور شروع می‌شود.' }),
   };
   const bind = (k, clean = (x) => x) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: clean(e.target.value) }), error: tried && bad[k], ok: !!f[k] && !bad[k] });
   const send = async (e) => {

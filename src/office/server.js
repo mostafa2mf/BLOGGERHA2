@@ -28,7 +28,7 @@ const tab = (value) => {
 };
 export const startSample = () => {
   tab(true);
-  tell({ state: 'in', sample: true, me: { id: 'boss', role: 'ADMIN', name: 'مدیر اصلی', permissions: [] } });
+  tell({ state: 'in', sample: true, me: { id: 'boss', role: 'ADMIN', status: 'ACTIVE', name: 'مدیر اصلی', permissions: [] } });
 };
 export const useBoss = () =>
   useSyncExternalStore(

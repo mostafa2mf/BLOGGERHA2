@@ -33,7 +33,7 @@ export const memberActivity = (profile,invites) => {
    requested: records.filter(v => ['REQUESTED','WAITLIST'].includes(v.status)).length,
    booked: records.filter(v => ['APPROVED','RECONFIRM','CONFIRMED'].includes(v.status)).length,
    attended: records.filter(v => v.status==='ATTENDED').length,
-   completed: records.filter(v => v.status==='ATTENDED' && (v.completed===true || v.review?.status==='APPROVED')).length,
+   completed: records.filter(v => v.status==='ATTENDED' && (v.completed===true || (v.review?.status==='APPROVED' && v.content_plan && Array.isArray(v.deliveries) && ['stories','reels','posts'].every(k=>Number.isSafeInteger(v.content_plan[k]) && v.deliveries.filter(d=>d.kind===k&&d.status==='APPROVED').length>=v.content_plan[k])))).length,
    unknown: records.filter(v => !KNOWN.includes(v.status)).length,
  };
 };

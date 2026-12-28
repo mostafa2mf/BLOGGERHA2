@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon, Shell, Split, useApp, useBack, useWide } from '../lib/app.jsx';
 import { Chips, Facts, Pages, Reason, Row, Search, Shots, State, useCalmText, useLoad, useWords } from './kit.jsx';
 import { Card, Dots, Meters, Ring, Sparks, Tile, Trend } from './charts.jsx';
-import { act, look, run } from './server.js';
+import { act as nativeAct, look as nativeLook, run, useBoss } from './server.js';
+import { liveAdminRoadmap } from './admin-adapter.mjs';
+// The production RPC checks active ADMIN and MFA on every operation.
+const liveRoadmap = liveAdminRoadmap({act:nativeAct,run},true);
+import RoadmapDesk from './RoadmapDesk.jsx';
 
 const KIND = { user: 'عضویت', campaign: 'کمپین', review: 'ریویو', profile: 'تغییر پروفایل' };
 const TABS = [['', 'همه'], ...Object.entries(KIND)];
@@ -20,7 +24,7 @@ function checksOf(cur) {
   const d = c.details || {};
   if (cur.kind === 'user')
     return [
-      c.role === 'BLOGGER' && [Number(d.followers) >= 150000, Number(d.followers) >= 150000 ? 'فالوور از ۱۵۰ هزار بیشتر است' : 'فالوور کمتر از ۱۵۰ هزار است'],
+      c.role === 'BLOGGER' && [Number(d.followers) >= 100000, Number(d.followers) >= 100000 ? 'فالوور دست‌کم ۱۰۰ هزار است' : 'فالوور کمتر از ۱۰۰ هزار است'],
       [!!(d.city && d.category), d.city && d.category ? 'شهر و دسته‌بندی کامل است' : 'شهر یا دسته خالی است'],
       c.role === 'BUSINESS'
         ? [!!d.address, d.address ? 'نشانی ثبت شده' : 'نشانی ثبت نشده']
@@ -112,6 +116,15 @@ function Board({ x, desk, kinds, visits, charts }) {
 export default function Desk({ me }) {
   const { t, n, time, ago, comma } = useWords();
   const { say } = useApp();
+  // New roadmap actions exist solely in the explicit sample office; real auth never calls them.
+  const sample = useBoss().sample === true;
+  const actual = !sample && me.role === 'ADMIN' && me.status === 'ACTIVE';
+  const preview = (sample || actual) && me.role === 'ADMIN' && me.status === 'ACTIVE';
+  const {act,look}=actual?liveRoadmap:{act:nativeAct,look:nativeLook};
+  const lock=useRef(false);
+  const [priority,setPriority]=useState('');
+  const [bulkResult,setBulkResult]=useState(null);
+  const keyOf=(r)=>preview?r.kind+':'+r.id:r.id;
   const [kind, setKind] = useState('');
   const [text, setText] = useState('');
   const [page, setPage] = useState(0);
@@ -123,7 +136,12 @@ export default function Desk({ me }) {
   // a new turn closes the finished case on phones
   const [turn, setTurn] = useState(0);
   const search = useCalmText(text);
-  const queue = useLoad(() => look('approvals', { kind, search, page }), [kind, search, page].join());
+  const queueKey=JSON.stringify([kind,search,page,preview?priority:'']);
+  const queue=useLoad(async ()=>{
+    const result=await look('approvals',{kind,search,page,...(preview?{priority}:{})});
+    return preview&&!result.error&&result.data?{...result,data:{...result.data,filterKey:queueKey}}:result;
+  },queueKey);
+  const filterSettled=!preview||(text.trim()===search&&queue.data?.filterKey===queueKey);
   const joins = useLoad(() => run('join_desk_v1'), 'once');
   const wide = useWide(960);
   const may = me.role === 'ADMIN' || me.permissions?.includes('analytics');
@@ -132,10 +150,10 @@ export default function Desk({ me }) {
   const rows = queue.data?.rows || [];
   // the whole queue, whatever filter is on
   const full = useLoad(() => look('approvals'), 'once');
-  const kinds = Object.entries(KIND).map(([id, name]) => ({ name, n: (full.data?.rows || []).filter((r) => r.kind === id).length }));
-  const cur = rows.find((r) => r.id === open) || rows[0];
-  useEffect(() => setPage(0), [kind, search]);
-  useEffect(() => setMode(null), [cur?.id]);
+  const kinds = Object.entries(KIND).map(([id, name]) => ({ name, n: actual ? Number(full.data?.kind_totals?.[id]||0) : (full.data?.rows || []).filter((r) => r.kind === id).length }));
+  const cur=rows.find((r)=>keyOf(r)===open)||rows[0];
+  useEffect(()=>{setPage(0);if(preview){setPicked(null);setOpen(null);}},[kind,search,priority,preview]);
+  useEffect(()=>setMode(null),[cur&&keyOf(cur)]);
   useBack(!!mode, () => setMode(null));
   useBack(!!picked, () => setPicked(null));
 
@@ -148,9 +166,13 @@ export default function Desk({ me }) {
     full.again();
   };
   const decide = async (status, reason, words) => {
+    if(preview&&(lock.current||!cur||keyOf(cur)!==open))return;
+    if(preview)lock.current=true;
     setBusy(true);
-    const { error } = await act('decision', { kind: cur.kind, id: cur.id, status, reason });
-    setBusy(false);
+    let error;
+    try{({error}=await act('decision',{kind:cur.kind,id:cur.id,status,reason}));}
+    catch{error='این کار انجام نشد.';}
+    finally{if(preview)lock.current=false;setBusy(false);}
     say(error || words);
     if (!error) refresh();
   };
@@ -161,6 +183,23 @@ export default function Desk({ me }) {
     return error ? undefined : refresh();
   };
   const many = async () => {
+    if(preview){
+      if(lock.current||queue.busy||queue.error||!filterSettled||!picked?.length)return;
+      const items=rows.filter(r=>picked.includes(keyOf(r))).map(({kind,id,revision})=>({kind,id,...(actual?{revision}:{})}));
+      if(!items.length)return;
+      lock.current=true;setBusy(true);
+      try{
+        const result=await act('decision_bulk_v1',{items});
+        if(result.error||!Array.isArray(result.data?.results)){setBulkResult({error:result.error||'نتیجه تأیید معتبر نیست.'});say(result.error||'نتیجه تأیید معتبر نیست.');}
+        else{
+          const names=new Map(rows.map(r=>[keyOf(r),r.title]));
+          setBulkResult({...result.data,results:result.data.results.map(r=>({...r,title:names.get(r.kind+':'+r.id)||'پرونده'}))});
+          setPicked(null);refresh();
+        }
+      }catch{setBulkResult({error:'این کار انجام نشد.'});}
+      finally{lock.current=false;setBusy(false);}
+      return;
+    }
     setBusy(true);
     let done = 0;
     let fault = '';
@@ -179,65 +218,13 @@ export default function Desk({ me }) {
   const d = c.details || {};
   const p = cur?.proposed;
   const pd = p?.details || {};
-  const total = kinds.reduce((sum, k) => sum + k.n, 0);
+  const total = actual ? Number(full.data?.total||0) : kinds.reduce((sum, k) => sum + k.n, 0);
   const checks = cur ? checksOf(cur) : [];
   const good = checks.filter(([ok]) => ok).length;
 
   const charts = <Board charts x={all.data} kinds={kinds} visits={[]} />;
 
-  return (
-    <Shell
-      id="Admin"
-      sub={t('میز مدیر')}
-      title={full.data ? (total ? `${n(total)} ${t('تصمیم منتظر توست')}` : t('صف خالی است')) : t('میز تصمیم')}
-    >
-      <Board x={all.data} desk={joins.data} kinds={kinds} visits={week.data?.rows || []} />
-      {wide && charts}
-      <div className="tools-row">
-        <Search label="جستجوی عضو یا کمپین" value={text} onChange={setText} />
-        <Chips label="نوع پرونده" options={TABS} value={kind} onPick={setKind} />
-      </div>
-      <Split key={turn} back="همه پرونده‌ها">
-        <section aria-label={t('صف تصمیم')} className="card">
-          {rows.length > 1 && (
-            <div className="many">
-              <button type="button" className="ghost" onClick={() => setPicked(picked ? null : [])}>
-                {t(picked ? 'پایان انتخاب' : 'انتخاب چندتایی')}
-              </button>
-              {picked && (
-                <button
-                  type="button"
-                  className="ghost"
-                  onClick={() => setPicked(picked.length === rows.length ? [] : rows.map((r) => r.id))}
-                >
-                  {t(picked.length === rows.length ? 'هیچ‌کدام' : 'همه')}
-                </button>
-              )}
-            </div>
-          )}
-          {rows.map((r) => (
-            <Row
-              key={r.id}
-              on={r === cur}
-              box={picked ? picked.includes(r.id) : undefined}
-              onOpen={() => (picked ? flip(r.id) : setOpen(r.id))}
-              name={r.title}
-              line={t(KIND[r.kind]) + (r.kind === 'user' ? comma + t(r.current.role === 'BUSINESS' ? 'کسب‌وکار' : 'بلاگر') : '')}
-              tag={ago(r.created_at)}
-              late={Date.now() - new Date(r.created_at) > 86400000}
-            />
-          ))}
-          {picked?.length > 0 && (
-            <div className="bulk glass">
-              <button type="button" className="cta" disabled={busy} onClick={many}>
-                {t('تأیید')} {n(picked.length)} {t('پرونده')}
-              </button>
-            </div>
-          )}
-          <State from={queue} empty={!rows.length && 'چیزی در این دسته منتظر نیست.'} />
-          <Pages page={page} more={queue.data?.has_more} onGo={setPage} />
-        </section>
-        {cur && (
+  const detail = cur && (
           <section aria-label={t('پرونده باز')} className="glass folder" aria-busy={busy}>
             <p className="kind">
               {t(KIND[cur.kind])}
@@ -348,7 +335,69 @@ export default function Desk({ me }) {
               />
             )}
           </section>
-        )}
+        );
+  if(preview)return (
+    <Shell id="Admin" sub={t('میز مدیر')} title={t('تصمیم‌ها و برنامه‌ریزی')}>
+      <RoadmapDesk sample={sample} api={{act,look}} rows={rows} fullRows={full.data?.rows||[]} urgentCount={full.data?.urgent_count} queue={queue} total={total} filterSettled={filterSettled}
+        tabs={TABS} kind={kind} setKind={setKind} text={text} setText={setText} priority={priority} setPriority={setPriority}
+        page={page} setPage={(next)=>{setPicked(null);setOpen(null);setPage(next);}}
+        picked={picked||[]} setPicked={setPicked} busy={busy} onBulk={many} bulkResult={bulkResult}
+        open={open} setOpen={setOpen} detail={detail} closeDetail={()=>{setOpen(null);setMode(null);}} />
+    </Shell>
+  );
+  return (
+    <Shell
+      id="Admin"
+      sub={t('میز مدیر')}
+      title={full.data ? (total ? `${n(total)} ${t('تصمیم منتظر توست')}` : t('صف خالی است')) : t('میز تصمیم')}
+    >
+      <Board x={all.data} desk={joins.data} kinds={kinds} visits={week.data?.rows || []} />
+      {wide && charts}
+      <div className="tools-row">
+        <Search label="جستجوی عضو یا کمپین" value={text} onChange={setText} />
+        <Chips label="نوع پرونده" options={TABS} value={kind} onPick={setKind} />
+      </div>
+      <Split key={turn} back="همه پرونده‌ها">
+        <section aria-label={t('صف تصمیم')} className="card">
+          {rows.length > 1 && (
+            <div className="many">
+              <button type="button" className="ghost" onClick={() => setPicked(picked ? null : [])}>
+                {t(picked ? 'پایان انتخاب' : 'انتخاب چندتایی')}
+              </button>
+              {picked && (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setPicked(picked.length === rows.length ? [] : rows.map((r) => r.id))}
+                >
+                  {t(picked.length === rows.length ? 'هیچ‌کدام' : 'همه')}
+                </button>
+              )}
+            </div>
+          )}
+          {rows.map((r) => (
+            <Row
+              key={r.id}
+              on={r === cur}
+              box={picked ? picked.includes(r.id) : undefined}
+              onOpen={() => (picked ? flip(r.id) : setOpen(r.id))}
+              name={r.title}
+              line={t(KIND[r.kind]) + (r.kind === 'user' ? comma + t(r.current.role === 'BUSINESS' ? 'کسب‌وکار' : 'بلاگر') : '')}
+              tag={ago(r.created_at)}
+              late={Date.now() - new Date(r.created_at) > 86400000}
+            />
+          ))}
+          {picked?.length > 0 && (
+            <div className="bulk glass">
+              <button type="button" className="cta" disabled={busy} onClick={many}>
+                {t('تأیید')} {n(picked.length)} {t('پرونده')}
+              </button>
+            </div>
+          )}
+          <State from={queue} empty={!rows.length && 'چیزی در این دسته منتظر نیست.'} />
+          <Pages page={page} more={queue.data?.has_more} onGo={setPage} />
+        </section>
+        {detail}
       </Split>
       {!wide && <div className="later">{charts}</div>}
       <section className="week card">

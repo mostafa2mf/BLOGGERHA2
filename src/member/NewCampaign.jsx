@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import { Shell, useApp } from '../lib/app.jsx';
 import { useWords } from '../lib/kit.jsx';
 import { latin } from '../public/check.js';
@@ -43,7 +43,8 @@ const num = (x) => Number(latin(x));
 export default function NewCampaign({ me }) {
   const { t, n } = useWords();
   const { say, go } = useApp();
-  const [old] = useState(given);
+  const [old] = useState(() => given?.business_id===me.id ? given : null);
+  useEffect(()=>{given=null;},[me.id]);
   const [f, setF] = useState(() => start(me, old));
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,7 +56,7 @@ export default function NewCampaign({ me }) {
     offer: f.offer.trim().length < 3 && 'هدیه را بنویس.',
     address: f.address.trim().length < 5 && 'نشانی را کامل بنویس.',
     note: f.note.trim().length < 3 && 'بنویس چه محتوایی می‌خواهی.',
-    min_followers: !(num(f.min_followers) >= LEAST) && 'کمترین عدد ۱۵۰ هزار است.',
+    min_followers: !(num(f.min_followers) >= LEAST) && 'کمترین عدد ۱۰۰ هزار است.',
     when: (!f.days.length && 'دست‌کم یک روز انتخاب کن.') || (f.days.some((d) => new Date(when(d).starts_at) < new Date()) && 'این زمان گذشته است.'),
     work: !(w.stories + w.reels + w.posts) && 'دست‌کم یک محتوا لازم است.',
   };

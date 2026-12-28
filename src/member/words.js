@@ -26,7 +26,7 @@ export const KIND = {
   'لایف‌استایل': 'heart',
 };
 export const KINDS = Object.keys(KIND);
-export const LEAST = 150000;
+export const LEAST = 100000;
 export const SEATS = 2;
 
 /** Tehran has kept one offset all year since 2022. */

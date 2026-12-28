@@ -15,7 +15,7 @@ export const tehranDay = (iso) => new Date(+new Date(iso) + SHIFT).toISOString()
 const on = (days, hour) => new Date(`${tehranDay(Date.now() + days * DAY)}T${hour}:00+03:30`).toISOString();
 const ig = (x) => `https://www.instagram.com/${x}/`;
 export const SEATS = 2;
-export const LEAST = 150000;
+export const LEAST = 100000;
 
 const person = (id, name, role, status, hours, details = {}, more = {}) => ({
   id,
@@ -216,7 +216,40 @@ const same = (a, b) => a.business_id === b.business_id && a.title.trim() === b.t
 const taken = (who, c, but) => db.invites.some((v) => v.id !== but && v.blogger_id === who && LIVE.includes(v.status) && same(campOf(v), c));
 const guests = (c, but) =>
   db.invites.filter((v) => v.id !== but && HELD.includes(v.status) && campOf(v).business_id === c.business_id && tehranDay(campOf(v).starts_at) === tehranDay(c.starts_at)).length;
-const reserved = (c) => db.invites.filter((v) => v.campaign_id === c.id && HELD.includes(v.status)).length;
+const reserved = (c,but) => db.invites.filter(v=>v.id!==but&&v.campaign_id===c.id&&HELD.includes(v.status)).length;
+const canOffice=(who,permission)=>{const p=whois(who);return p?.status==='ACTIVE'&&(p.role==='ADMIN'||p.role==='STAFF'&&p.permissions?.includes(permission));};
+const ownerCampaign=(who,c)=>whois(who)?.role==='BUSINESS'&&whois(who).status==='ACTIVE'&&c?.business_id===who;
+const validDate=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
+const validWindow=c=>validDate(c.starts_at)&&validDate(c.ends_at)&&Date.parse(c.starts_at)>Date.now()&&Date.parse(c.ends_at)>Date.parse(c.starts_at);
+const textPresent=(v,min=1)=>typeof v==='string'&&v.trim().length>=min;
+const validSeat=n=>Number.isInteger(n)&&n>=1&&n<=SEATS;
+const queueText=v=>String(v??'').normalize('NFKC').replace(/ي/g,'ی').replace(/ك/g,'ک').trim().toLowerCase();
+const REQUESTS=['REQUESTED','WAITLIST'];
+const openInvite=status=>[...REQUESTS,'APPROVED','CONFIRMED','RECONFIRM'].includes(status);
+const assertSlot=(c,v)=>{
+ const b=whois(v.blogger_id),host=whois(c.business_id);
+ if(c.status!=='ACTIVE'||!validWindow(c)||host?.role!=='BUSINESS'||host.status!=='ACTIVE')stop('زمان یا وضعیت آفر مناسب نیست.');
+ if(b?.role!=='BLOGGER'||b.status!=='ACTIVE'||b.details.city!==c.city||(b.details.category!=='لایف‌استایل'&&b.details.category!==c.category)||!Number.isFinite(Number(b.details.followers))||Number(b.details.followers)<c.min_followers)stop('شرایط بلاگر برای این آفر معتبر نیست.');
+ if(!validSeat(c.capacity)||reserved(c,v?.id)>=c.capacity||guests(c,v?.id)>=SEATS)stop('ظرفیت آفر یا روز پر است؛ هر روز فقط ۲ مهمان.');
+ if(owed(v.blogger_id)>=2)stop('عکس‌های دو قرار قبلی هنوز نرسیده است.');
+ if(taken(v.blogger_id,c,v.id))stop('این آفر را قبلاً استفاده کرده‌ای یا درخواستش را داده‌ای.');
+};
+const CAMPAIGN_FIELDS=['title','offer','description','category','campaign_type','city','address','capacity','min_followers','requirements','is_free','images','starts_at','ends_at'];
+const safeCampaign=p=>Object.fromEntries(CAMPAIGN_FIELDS.filter(k=>Object.hasOwn(p,k)).map(k=>[k,structuredClone(p[k])]));
+const validCampaign=c=>validWindow(c)&&validSeat(c.capacity)&&Number.isInteger(c.min_followers)&&c.min_followers>=LEAST&&c.is_free===true&&textPresent(c.title,3)&&textPresent(c.offer,3)&&textPresent(c.address,5)&&textPresent(c.category)&&textPresent(c.city)&&textPresent(c.requirements,3)&&Array.isArray(c.images)&&c.images.length<=12&&c.images.every(x=>typeof x==='string');
+const memberReady=p=>textPresent(p.name)&&textPresent(p.email)&&textPresent(p.details?.city)&&textPresent(p.details?.category)&&(p.role==='BLOGGER'?textPresent(p.details?.instagram)&&Number.isFinite(Number(p.details?.followers))&&Number(p.details.followers)>=LEAST:textPresent(p.details?.brand)&&textPresent(p.details?.address,5));
+const dayPattern=/^\d{4}-\d{2}-\d{2}$/;
+const calendarRows=(camps,from=tehranDay(Date.now()),to=tehranDay(Date.now()+7*DAY))=>{
+ if(!dayPattern.test(from)||!dayPattern.test(to)||from>=to)stop('بازه تاریخ معتبر نیست.');
+ const eligible=camps.filter(c=>['ACTIVE','PENDING'].includes(c.status)&&validDate(c.starts_at)&&tehranDay(c.starts_at)>=from&&tehranDay(c.starts_at)<to).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)||a.id.localeCompare(b.id));
+ return eligible.map(c=>{
+  const held=guests(c);
+  const upcoming=eligible.filter(o=>o.status==='ACTIVE'&&validWindow(o)&&o.business_id===c.business_id&&tehranDay(o.starts_at)===tehranDay(c.starts_at)).reduce((n,o)=>n+(validSeat(o.capacity)?Math.max(0,o.capacity-reserved(o)):0),0);
+  const left=Math.max(0,Math.min(SEATS-held,upcoming)),effective=Math.min(SEATS,held+left);
+  return {...c,reserved:reserved(c),requests:db.invites.filter(v=>v.campaign_id===c.id&&REQUESTS.includes(v.status)).length,business_day:tehranDay(c.starts_at),daily_capacity:effective,daily_reserved:held,daily_remaining:left,remaining:c.status==='ACTIVE'&&validWindow(c)?Math.max(0,Math.min(c.capacity-reserved(c),SEATS-held)):0};
+ });
+};
+const pageRows=(list,page)=>{if(page===undefined)return {rows:list,has_more:false,total:list.length};if(!Number.isInteger(page)||page<0)stop('صفحه معتبر نیست.');return {rows:list.slice(page*20,(page+1)*20),has_more:(page+1)*20<list.length,total:list.length};};
 const left = (c) => Math.max(0, Math.min(c.capacity - reserved(c), SEATS - guests(c)));
 const soon = (c) => c.status === 'ACTIVE' && new Date(c.starts_at) > new Date() && new Date(c.starts_at) < Date.now() + 7 * DAY;
 const reasons = (p, c) =>
@@ -232,6 +265,17 @@ const complete = (v) =>
   v.status === 'ATTENDED' &&
   v.review?.status === 'APPROVED' &&
   ['stories', 'reels', 'posts'].every((k) => v.deliveries.filter((d) => d.kind === k && d.status === 'APPROVED').length >= (v.content_plan[k] || 0));
+const accessVisit = (who, v, mode = 'read') => {
+  const actor = whois(who);
+  const admin = actor?.role === 'ADMIN' || (actor?.role === 'STAFF' && actor.permissions?.includes('approvals'));
+  const ok = actor?.status === 'ACTIVE' && v &&
+    (mode === 'submit' ? actor.role === 'BLOGGER' && v.blogger_id === who :
+      mode === 'decide' ? admin :
+      admin || (actor.role === 'BLOGGER' && v.blogger_id === who) ||
+      (actor.role === 'BUSINESS' && campOf(v)?.business_id === who));
+  if (!ok) stop('این همکاری برای این حساب در دسترس نیست.');
+  return v;
+};
 const row = (v, who) => {
   const b = whois(v.blogger_id);
   const other = who && whois(who)?.role === 'BUSINESS';
@@ -265,7 +309,7 @@ const queue = () =>
     ...db.changes
       .filter((c) => c.status === 'PENDING')
       .map((c) => ({ id: c.id, kind: 'profile', title: whois(c.user_id).name, created_at: c.created_at, current: whois(c.user_id), proposed: c.payload })),
-  ].sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+  ].map(x=>{const imminent=x.kind==='campaign'&&validDate(x.current.starts_at)&&Date.parse(x.current.starts_at)-Date.now()<=DAY;const overdue=validDate(x.created_at)&&Date.now()-Date.parse(x.created_at)>=DAY;return {...x,priority:imminent||overdue?'urgent':'normal',priority_reason:imminent?'campaign_due':overdue?'waiting_24h':'regular'};}).sort((a,b)=>(a.priority===b.priority?0:a.priority==='urgent'?-1:1)||Date.parse(a.created_at)-Date.parse(b.created_at)||(a.kind+':'+a.id).localeCompare(b.kind+':'+b.id));
 const lettersFor = (u) => [
   ...(db.chats[u] || []).map(([body, hours], i) => ({
     id: u + i,
@@ -335,12 +379,9 @@ const analytics = (days) => {
 };
 function look({ mode, search = '', ...p }) {
   const rows = (list, more) => ({ rows: list, has_more: false, ...more });
-  if (mode === 'approvals') return rows(queue().filter((c) => (!p.kind || c.kind === p.kind) && c.title.includes(search)));
-  if (mode === 'calendar') return rows(db.camps.filter(soon).map((c) => ({ ...c, business_name: brand(whois(c.business_id)), reserved: reserved(c) })));
-  if (mode === 'members')
-    return rows(
-      db.people.filter((x) => x.status !== 'DELETED' && (x.name.includes(search) || x.email.includes(search)) && (!p.role || x.role === p.role) && (!p.status || x.status === p.status)),
-    );
+  if(mode==='approvals')return pageRows(queue().filter(c=>(!p.kind||c.kind===p.kind)&&(!p.priority||c.priority===p.priority)&&(!p.role||c.current?.role===p.role)&&[c.title,c.current?.city,c.current?.category,c.current?.details?.city,c.current?.details?.category].some(v=>queueText(v).includes(queueText(search)))),p.page);
+  if(mode==='calendar')return rows(calendarRows(db.camps,p.from,p.to).map(c=>({...c,business_name:brand(whois(c.business_id))})));
+  if(mode==='members')return pageRows(db.people.filter(x=>x.status!=='DELETED'&&[x.name,x.email].some(v=>queueText(v).includes(queueText(search)))&&(!p.role||x.role===p.role)&&(!p.status||x.status===p.status)&&(!p.city||queueText(x.details?.city)===queueText(p.city))&&(!p.category||queueText(x.details?.category)===queueText(p.category))).sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)||a.id.localeCompare(b.id)),p.page);
   if (mode === 'member')
     return rows(db.notes[p.id] || [], { collaborations: db.invites.filter((v) => v.blogger_id === p.id || campOf(v).business_id === p.id).map((v) => row(v)) });
   if (mode === 'support')
@@ -364,9 +405,16 @@ const stop = (text) => {
   throw new Error(text);
 };
 
+const moveCampaign=(c,q,reason)=>{
+ if(!c||c.status!=='ACTIVE'||!validWindow(c)||!validWindow(q)||!textPresent(q.address,5)||!textPresent(q.requirements,3))stop('زمان یا اطلاعات آفر معتبر نیست.');
+ const moved=db.invites.filter(v=>v.campaign_id===c.id&&HELD.includes(v.status));if(moved.some(v=>v.status==='ATTENDED'))stop('قرار دارای حضور ثبت‌شده را نمی‌توان جابه‌جا کرد.');
+ const target=tehranDay(q.starts_at),others=db.invites.filter(v=>v.campaign_id!==c.id&&HELD.includes(v.status)&&campOf(v).business_id===c.business_id&&tehranDay(campOf(v).starts_at)===target).length;
+ if(!validSeat(c.capacity)||moved.length>c.capacity||others+moved.length>SEATS)stop('زمان جدید بیش از ظرفیت روزانه مهمان دارد.');
+ Object.assign(c,q);moved.forEach(v=>{v.status='RECONFIRM';v.content_plan=planOf(c.requirements);v.due_at=new Date(Date.parse(c.ends_at)+v.content_plan.days*DAY).toISOString();v.confirm_by=new Date(Math.min(Date.now()+DAY,Date.parse(c.starts_at))).toISOString();mark(v,'INVITE_RECONFIRM',reason);tell(v.blogger_id,'زمان یا شرایط قرار تغییر کرد؛ لطفاً دوباره تأیید کن.','/blogger/invites');});
+};
 /** Every request of the sample, whoever asks. The names and answers are the server's own. */
 const DO = {
-  adm_query: (_, p) => look(p),
+  adm_query:(who,p)=>{if(['approvals','calendar'].includes(p.mode)&&!canOffice(who,'approvals'))stop('دسترسی این بخش را نداری.');if(p.mode==='members'&&!canOffice(who,'management'))stop('دسترسی این بخش را نداری.');return look(p);},
   join_desk_v1: () => ({
     pending: queue().filter((c) => c.kind === 'user').length,
     cases: queue().length,
@@ -414,14 +462,14 @@ const DO = {
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     return { total: rows.length, rows: rows.slice((p.page || 0) * 20, ((p.page || 0) + 1) * 20).map((v) => row(v, who)) };
   },
-  collaboration_detail: (who, p) => row(db.invites.find((v) => v.id === p.id), who),
+  collaboration_detail: (who, p) => row(accessVisit(who, db.invites.find((v) => v.id === p.id)), who),
   invite_update: (who, p) => {
-    const v = db.invites.find((x) => x.id === p.id);
-    const c = campOf(v);
-    if (['APPROVED', 'CONFIRMED'].includes(p.status)) {
-      if (owed(v.blogger_id) >= 2) stop('عکس‌های دو قرار قبلی هنوز نرسیده است؛ اول باید آن‌ها فرستاده شود');
-      if (guests(c, v.id) >= SEATS) stop('ظرفیت این روز مجموعه پر است؛ هر روز فقط ۲ مهمان');
-    }
+    const v=db.invites.find(x=>x.id===p.id);if(!v)stop('همکاری پیدا نشد.');
+    const c=campOf(v), actor=whois(who),admin=canOffice(who,'approvals'),blogger=actor?.status==='ACTIVE'&&actor.role==='BLOGGER'&&who===v.blogger_id,business=ownerCampaign(who,c);
+    const allowed=({APPROVED:admin&&REQUESTS.includes(v.status),REJECTED:admin&&REQUESTS.includes(v.status),CONFIRMED:blogger&&['APPROVED','RECONFIRM'].includes(v.status),ATTENDED:(admin||business)&&v.status==='CONFIRMED',CANCELLED:(admin||blogger||business)&&openInvite(v.status)})[p.status];
+    if(!allowed)stop('وضعیت همکاری یا دسترسی تغییر کرده است؛ دوباره بررسی کن.');
+    if(['CANCELLED','REJECTED'].includes(p.status)&&!textPresent(p.reason,3))stop('دلیل را بنویس.');
+    if(['APPROVED','CONFIRMED'].includes(p.status))assertSlot(c,v);
     if (p.status === 'ATTENDED' && new Date(c.starts_at) > new Date()) stop('ثبت حضور هنوز مجاز نیست');
     Object.assign(v, { status: p.status, cancellation_reason: p.reason || '' });
     mark(v, 'INVITE_' + p.status, p.reason);
@@ -431,46 +479,74 @@ const DO = {
     if (c.business_id !== who && ['CONFIRMED', 'CANCELLED'].includes(p.status)) tell(c.business_id, `${whois(v.blogger_id).name}: «${c.title}» ${words}`, '/business/campaigns');
     return { ok: true };
   },
-  delivery_submit: (_, p) => {
-    const v = db.invites.find((x) => x.id === p.invite_id);
+  delivery_submit: (who, p) => {
+    const v = accessVisit(who, db.invites.find((x) => x.id === p.invite_id), 'submit');
+    if (v.status !== 'ATTENDED') stop('اول حضور را ثبت کن.');
+    if (!['stories', 'reels', 'posts'].includes(p.kind) || !Number.isInteger(p.item_number) ||
+        p.item_number < 1 || p.item_number > (v.content_plan?.[p.kind] || 0)) stop('این محتوا در برنامه همکاری نیست.');
+    const old = v.deliveries.find((d) => d.kind === p.kind && d.item_number === p.item_number);
+    if (old && !['CHANGES', 'REJECTED'].includes(old.status)) stop('این محتوا قبلاً رسیده است.');
     v.deliveries = [...v.deliveries.filter((d) => d.kind !== p.kind || d.item_number !== p.item_number), { id: id(), kind: p.kind, item_number: p.item_number, url: p.url, status: 'PENDING', reason: '' }];
     mark(v, 'DELIVERY_PENDING');
     return { ok: true };
   },
   delivery_decide: (who, p) => {
-    const v = db.invites.find((x) => x.id === p.invite_id);
+    const v = accessVisit(who, db.invites.find((x) => x.id === p.invite_id), 'decide');
+    const d = v.deliveries.find((x) => x.id === p.delivery_id);
+    if (v.status !== 'ATTENDED' || d?.status !== 'PENDING' ||
+        !['APPROVED', 'REJECTED', 'CHANGES'].includes(p.status)) stop('این تصمیم در دسترس نیست.');
     v.deliveries = v.deliveries.map((d) => (d.id === p.delivery_id ? { ...d, status: p.status, reason: p.reason || '' } : d));
     mark(v, 'DELIVERY_' + p.status);
     write(who, 'DELIVERY_' + p.status, p.reason);
     return { ok: true };
   },
-  review_submit: (_, p) => {
-    const v = db.invites.find((x) => x.id === p.invite_id);
+  review_submit: (who, p) => {
+    const v = accessVisit(who, db.invites.find((x) => x.id === p.invite_id), 'submit');
+    if (v.status !== 'ATTENDED') stop('اول حضور را ثبت کن.');
+    if (v.review && !['REJECTED', 'CHANGES'].includes(v.review.status)) stop('این ریویو قبلاً رسیده است.');
+    if (!Array.isArray(p.images) || p.images.length !== 4 ||
+        p.images.some((x) => typeof x !== 'string' || !x.trim()) || new Set(p.images).size !== 4)
+      stop('چهار عکس متفاوت لازم است.');
     v.review = { id: id(), status: 'PENDING', body: p.body, rating: p.rating, images: p.images, reason: '', created_at: at(0) };
     mark(v, 'REVIEW_PENDING');
     return { ok: true };
   },
-  capacity_calendar: (who) => db.camps.filter((c) => c.business_id === who && ['ACTIVE', 'PENDING'].includes(c.status) && new Date(c.starts_at) < Date.now() + 7 * DAY).map((c) => ({ ...c, reserved: reserved(c), requests: 0 })),
-  campaign_save: (who, p) => {
-    const old = db.camps.find((c) => c.id === p.id);
-    if (old) Object.assign(old, p, { status: 'PENDING', reason: '' });
-    else db.camps.push({ ...p, id: id(), business_id: who, status: 'PENDING', reason: '', created_at: at(0) });
-    return { ok: true };
+  capacity_calendar:(who,p)=>{if(whois(who)?.role!=='BUSINESS'||whois(who).status!=='ACTIVE')stop('دسترسی این بخش را نداری.');return calendarRows(db.camps.filter(c=>c.business_id===who),p.from,p.to);},
+  campaign_template_v1:(who,p)=>{const c=db.camps.find(x=>x.id===p.id);if(!ownerCampaign(who,c)||c.status==='DELETED')stop('آفر پیدا نشد.');const {starts_at,ends_at,images,...draft}=safeCampaign(c);return {...draft,images:[]};},
+  campaign_save:(who,p)=>{
+    if(whois(who)?.role!=='BUSINESS'||whois(who).status!=='ACTIVE')stop('دسترسی این بخش را نداری.');
+    const old=p.id&&db.camps.find(c=>c.id===p.id);
+    if(p.id&&(!ownerCampaign(who,old)||!['CHANGES','REJECTED','INACTIVE'].includes(old.status)||db.invites.some(v=>v.campaign_id===old.id)))stop('این آفر قابل اصلاح نیست؛ آفر تازه بساز.');
+    const data=safeCampaign(p);if(!validCampaign(data))stop('زمان، ظرفیت یا مشخصات آفر معتبر نیست.');
+    if(old)Object.assign(old,data,{status:'PENDING',reason:''});else db.camps.push({...data,id:id(),business_id:who,status:'PENDING',reason:'',created_at:at(0)});return {ok:true};
   },
-  campaign_change_request: (who, p) => {
-    const c = db.camps.find((x) => x.id === p.id);
-    db.records.push({ id: id(), kind: 'CHANGE', campaign_id: c.id, owner_id: who, status: 'PENDING', created_at: at(0), data: { reason: p.reason, before: c, proposal: { starts_at: p.starts_at, ends_at: p.ends_at, address: p.address, requirements: p.requirements } } });
-    return { ok: true };
+  schedule_assign_v1:(who,p)=>{
+    if(!canOffice(who,'approvals'))stop('دسترسی این بخش را نداری.');const c=db.camps.find(x=>x.id===p.campaign_id),b=whois(p.blogger_id);
+    if(!c||b?.role!=='BLOGGER'||b.status!=='ACTIVE'||c.status!=='ACTIVE'||!validWindow(c))stop('آفر یا بلاگر معتبر نیست.');
+    const existing=db.invites.find(v=>v.campaign_id===c.id&&v.blogger_id===b.id&&REQUESTS.includes(v.status));if(existing)return DO.invite_update(who,{id:existing.id,status:'APPROVED'});
+    const why=reasons(b,c);if(why.length)stop(why[0]);
+    const v={id:id(),campaign_id:c.id,blogger_id:b.id,status:'APPROVED',cancellation_reason:'',content_plan:planOf(c.requirements),created_at:at(0),due_at:new Date(Date.parse(c.ends_at)+planOf(c.requirements).days*DAY).toISOString(),confirm_by:new Date(Math.min(Date.now()+DAY,Date.parse(c.starts_at))).toISOString(),deliveries:[],review:null,events:[]};
+    assertSlot(c,v);db.invites.push(v);mark(v,'INVITE_APPROVED');write(who,'INVITE_APPROVED');tell(b.id,'مدیر یک قرار برایت در نظر گرفت؛ لطفاً حضورت را تأیید کن.','/blogger/invites');return {ok:true,id:v.id,status:v.status};
   },
-  campaign_change_decide: (who, p) => {
-    const r = db.records.find((x) => x.id === p.id);
-    if (p.status === 'APPROVED') {
-      Object.assign(db.camps.find((c) => c.id === r.campaign_id), r.data.proposal);
-      db.invites.filter((v) => v.campaign_id === r.campaign_id && ['APPROVED', 'CONFIRMED'].includes(v.status)).forEach((v) => (v.status = 'RECONFIRM'));
-    }
-    db.records = db.records.filter((x) => x !== r);
-    write(who, 'CAMPAIGN_CHANGE_DECIDE', p.reason);
-    return { ok: true };
+  schedule_change_v1:(who,p)=>{
+    if(!canOffice(who,'approvals'))stop('دسترسی این بخش را نداری.');const c=db.camps.find(x=>x.id===p.campaign_id);
+    if(!c||c.starts_at!==p.expected_starts_at||c.ends_at!==p.expected_ends_at||!textPresent(p.reason,3))stop('زمان قبلی تغییر کرده یا دلیل کامل نیست.');
+    if(db.records.some(r=>r.kind==='CHANGE'&&r.campaign_id===c.id&&r.status==='PENDING'))stop('ابتدا درخواست تغییر باز را بررسی کن.');
+    if(p.starts_at===c.starts_at&&p.ends_at===c.ends_at)stop('زمان تازه را انتخاب کن.');
+    moveCampaign(c,{starts_at:p.starts_at,ends_at:p.ends_at,address:c.address,requirements:c.requirements},p.reason);
+    write(who,'CAMPAIGN_SCHEDULE_CHANGED',p.reason);return {ok:true};
+  },
+  campaign_change_request:(who,p)=>{
+    const c=db.camps.find(x=>x.id===p.id);if(!ownerCampaign(who,c)||c.status!=='ACTIVE'||!validWindow(c))stop('آفر معتبر نیست یا زمانش گذشته است.');
+    const proposal={starts_at:p.starts_at,ends_at:p.ends_at,address:p.address,requirements:p.requirements};if(!validWindow(proposal)||!textPresent(proposal.address,5)||!textPresent(proposal.requirements,3)||!textPresent(p.reason,3))stop('زمان یا اطلاعات تغییر معتبر نیست.');
+    if(db.records.some(r=>r.kind==='CHANGE'&&r.campaign_id===c.id&&r.status==='PENDING'))stop('یک درخواست تغییر هنوز باز است.');
+    db.records.push({id:id(),kind:'CHANGE',campaign_id:c.id,owner_id:who,status:'PENDING',created_at:at(0),data:{reason:p.reason,before:structuredClone(c),proposal}});return {ok:true};
+  },
+  campaign_change_decide:(who,p)=>{
+    if(!canOffice(who,'approvals'))stop('دسترسی این بخش را نداری.');
+    const r=db.records.find(x=>x.id===p.id&&x.kind==='CHANGE'&&x.status==='PENDING');if(!r||!['APPROVED','REJECTED'].includes(p.status))stop('درخواست تغییر دیگر معتبر نیست.');
+    if(p.status==='APPROVED'){const c=db.camps.find(x=>x.id===r.campaign_id),q=r.data.proposal;if(!c||!['starts_at','ends_at','address','requirements','capacity','business_id'].every(k=>c[k]===r.data.before[k]))stop('آفر تغییر کرده؛ دوباره بررسی کن.');moveCampaign(c,q,r.data.reason);}
+    db.records=db.records.filter(x=>x!==r);write(who,'CAMPAIGN_CHANGE_DECIDE',p.reason);return {ok:true};
   },
   case_open: (who, p) => {
     db.records.push({ id: id(), kind: 'CASE', invite_id: p.invite_id, owner_id: who, status: 'OPEN', created_at: at(0), data: { type: p.kind, entries: [{ actor_id: who, name: brand(whois(who)), body: p.body, at: at(0) }] } });
@@ -583,22 +659,33 @@ const DO = {
     write(who, 'ADM_NOTE');
     return {};
   },
+  decision_bulk_v1:(who,p)=>{
+    if(!canOffice(who,'approvals'))stop('دسترسی این بخش را نداری.');const yes={user:'ACTIVE',campaign:'ACTIVE',review:'APPROVED',profile:'APPROVED'},entries=p.items;
+    if(!Array.isArray(entries)||!entries.length||entries.length>50||entries.some(x=>!x||!Object.hasOwn(yes,x.kind)||typeof x.id!=='string'||!x.id)||new Set(entries.map(x=>x.kind+':'+x.id)).size!==entries.length)stop('انتخاب پرونده‌ها معتبر نیست.');
+    const results=entries.map(x=>{try{if(!queue().some(r=>r.kind===x.kind&&r.id===x.id))stop('پرونده دیگر در صف نیست.');DO.decision(who,{kind:x.kind,id:x.id,status:yes[x.kind]});return {kind:x.kind,id:x.id,ok:true};}catch(e){return {kind:x.kind,id:x.id,ok:false,error:/[\u0600-\u06FF]/.test(e.message)?e.message:'این کار انجام نشد.'};}});return {results,approved:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length};
+  },
   decision: (who, p) => {
+    const approvals=canOffice(who,'approvals'),management=canOffice(who,'management');
+    if(!['user','campaign','review','profile'].includes(p.kind)||(p.kind==='user'?!approvals&&!management:!approvals))stop('دسترسی این بخش را نداری.');
+    const pending=queue().some(x=>x.kind===p.kind&&x.id===p.id);
     if (p.kind === 'user') {
       const x = whois(p.id);
+      if(!x||!['BLOGGER','BUSINESS'].includes(x.role)||x.status==='DELETED')stop('عضو معتبر نیست.');
+      const ok=(p.status==='ACTIVE'&&['PENDING','REJECTED','BLOCKED'].includes(x.status)&&(pending?approvals||management:management))||(p.status==='REJECTED'&&pending&&approvals)||(p.status==='BLOCKED'&&x.status==='ACTIVE'&&management)||(p.status==='DELETED'&&whois(who).role==='ADMIN');
+      if(!ok)stop('وضعیت پرونده تغییر کرده است؛ دوباره بررسی کن.');if(p.status==='ACTIVE'&&!memberReady(x))stop('مشخصات لازم برای تأیید عضو کامل نیست.');
       Object.assign(x, { status: p.status, reason: p.reason || '', field: null });
       if (p.status === 'DELETED') db.trash.push({ id: id(), kind: 'user', target: x.id, title: x.name, created_at: at(0) });
     } else if (p.kind === 'campaign') {
-      const c = db.camps.find((x) => x.id === p.id);
+      const c=db.camps.find(x=>x.id===p.id);if(!pending||!['ACTIVE','REJECTED','CHANGES'].includes(p.status))stop('پرونده دیگر در صف نیست.');if(p.status==='ACTIVE'&&(!validCampaign(c)||!ownerCampaign(c.business_id,c)))stop('آفر آماده تأیید نیست.');
       Object.assign(c, { status: p.status, reason: p.reason || '' });
       tell(c.business_id, `«${c.title}» ${{ ACTIVE: 'تأیید شد.', REJECTED: 'رد شد.', CHANGES: 'نیاز به اصلاح دارد.' }[p.status] || ''}`, '/business/campaigns');
     } else if (p.kind === 'review') {
-      const v = db.invites.find((x) => x.review?.id === p.id);
+      const v=db.invites.find(x=>x.review?.id===p.id);if(!pending||!['APPROVED','REJECTED','CHANGES'].includes(p.status))stop('پرونده دیگر در صف نیست.');if(p.status==='APPROVED'&&(v.status!=='ATTENDED'||!textPresent(v.review.body)||v.review.images?.length!==4))stop('گزارش یا چهار عکس کامل نیست.');
       Object.assign(v.review, { status: p.status, reason: p.reason || '' });
       mark(v, 'REVIEW_' + p.status, p.reason);
       tell(v.blogger_id, `عکس‌های «${campOf(v).title}» ${{ APPROVED: 'تأیید شد.', REJECTED: 'رد شد.', CHANGES: 'نیاز به اصلاح دارد.' }[p.status]}`, '/blogger/invites');
     } else {
-      const c = db.changes.find((x) => x.id === p.id);
+      const c=db.changes.find(x=>x.id===p.id);if(!pending||!['APPROVED','REJECTED'].includes(p.status))stop('پرونده دیگر در صف نیست.');if(p.status==='APPROVED'&&whois(c.user_id)?.status!=='ACTIVE')stop('حساب کاربر فعال نیست.');
       Object.assign(c, { status: p.status, reason: p.reason || '' });
       if (p.status === 'APPROVED') Object.assign(whois(c.user_id), c.payload);
     }
@@ -627,7 +714,7 @@ export async function serve(who, name, args = {}) {
   const action = args.action || args.op || name;
   try {
     const data = await DO[action](who, args.payload || args.args || args);
-    if (!/^(adm_query|data|notifications|chat_get|collaborations|collaboration_detail|offers_board_v1|join_desk_v1)$/.test(action)) save();
+    if (!/^(adm_query|data|notifications|chat_get|collaborations|collaboration_detail|offers_board_v1|join_desk_v1|capacity_calendar|campaign_template_v1)$/.test(action)) save();
     return { data: data && structuredClone(data) };
   } catch (e) {
     return { error: /[\u0600-\u06FF]/.test(e.message) ? e.message : 'این کار انجام نشد.' };

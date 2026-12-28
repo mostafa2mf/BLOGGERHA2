@@ -10,7 +10,7 @@ import { RULES, betterMail, latin, mailOk, makePassword, pageOk, passOk, showPho
 
 export const EMPTY = { person: '', name: '', phone: '', email: '', page: '', fans: '', city: OPEN[0], kind: '', addr: '' };
 /** Followers a blogger needs to join. The server checks it again. */
-const LEAST = 150000;
+const LEAST = 100000;
 const LAST = 4;
 const KINDS = {
   blogger: [
@@ -51,7 +51,7 @@ function check(role, step, f, pass, again, agree, easy) {
   if (step === 3) {
     if (!pageOk(f.page)) e.page = 'شناسه یا لینک صفحه را بنویس.';
     if (blogger && !(Number(f.fans) > 0)) e.fans = 'تعداد فالوور را با عدد بنویس.';
-    else if (blogger && Number(f.fans) < LEAST) e.fans = 'عضویت بلاگر از ۱۵۰ هزار فالوور شروع می‌شود.';
+    else if (blogger && Number(f.fans) < LEAST) e.fans = 'عضویت بلاگر از ۱۰۰ هزار فالوور شروع می‌شود.';
     if (!blogger && f.addr.trim().length < 5) e.addr = 'نشانی را بنویسید.';
   }
   if (step === LAST && !agree) e.agree = 'برای ثبت‌نام، قوانین را بپذیر.';
@@ -391,8 +391,8 @@ export default function Register({ role }) {
                   icon="bars"
                   inputMode="numeric"
                   dir="ltr"
-                  placeholder="150,000"
-                  hint="عضویت بلاگر از ۱۵۰ هزار فالوور شروع می‌شود."
+                  placeholder="100,000"
+                  hint="عضویت بلاگر از ۱۰۰ هزار فالوور شروع می‌شود."
                   enterKeyHint="go"
                   shown={f.fans && count}
                   {...bind('fans', (x) => latin(x).replace(/\D/g, '').replace(/^0+/, '').slice(0, 9))}

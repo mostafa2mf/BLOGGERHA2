@@ -42,7 +42,7 @@ export default function File({ me }) {
     (f.city.trim().length < 2 && 'شهر را بنویس.') ||
     (!/^9\d{9}$/.test(toPhone(f.phone)) && 'شماره موبایل ایران را کامل بنویس.') ||
     (blogger && !pageOk(toPage(f.page)) && 'شناسه اینستاگرام درست نیست.') ||
-    (blogger && !(Number(latin(String(f.followers))) >= LEAST) && 'عضویت بلاگر از ۱۵۰ هزار فالوور شروع می‌شود.') ||
+    (blogger && !(Number(latin(String(f.followers))) >= LEAST) && 'عضویت بلاگر از ۱۰۰ هزار فالوور شروع می‌شود.') ||
     (!blogger && f.brand.trim().length < 2 && 'نام مجموعه را بنویس.') ||
     (!blogger && f.address.trim().length < 5 && 'نشانی را کامل بنویس.');
   const save = async () => {
