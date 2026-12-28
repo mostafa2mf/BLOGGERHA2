@@ -1894,5 +1894,7 @@
  "ریویوها": "Reviews",
  "دوباره وارد شو و باز امتحان کن": "Sign in again and retry",
  "برای امنیت، یک بار خارج و دوباره وارد شو، بعد رمز را عوض کن.": "For safety, sign out and in again, then change the password.",
- "اول کد دومرحله‌ای را بزن": "Enter the two-step code first"
+ "اول کد دومرحله‌ای را بزن": "Enter the two-step code first",
+ "این ایمیل مال حساب بلاگر است، نه مدیر. ایمیل مدیر را بنویس.": "This email belongs to a blogger account, not the admin. Enter the admin email.",
+ "این ایمیل مال حساب کسب‌وکار است، نه مدیر. ایمیل مدیر را بنویس.": "This email belongs to a business account, not the admin. Enter the admin email."
 }

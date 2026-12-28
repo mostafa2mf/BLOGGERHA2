@@ -73,6 +73,15 @@ const out = async (note, scope = 'local') => {
 export const leave = () => out();
 export const leaveAll = () => out('از همه دستگاه‌ها خارج شدی.', 'global');
 
+/** The staff email last used on this device, so it need not be typed again. */
+export const lastMail = (value) => {
+  try {
+    if (value) window.localStorage.setItem('bloggerha-office-mail', value);
+    return window.localStorage.getItem('bloggerha-office-mail') || '';
+  } catch {
+    return '';
+  }
+};
 export async function check() {
   if (tab() && !/type=recovery/.test(window.location.hash)) {
     startSample();
@@ -90,9 +99,11 @@ export async function check() {
     return;
   }
   if (!['ADMIN', 'STAFF'].includes(me.role) || me.status !== 'ACTIVE') {
-    await out('این حساب به دفتر مدیریت دسترسی ندارد.');
+    const whose = { BLOGGER: 'این ایمیل مال حساب بلاگر است، نه مدیر. ایمیل مدیر را بنویس.', BUSINESS: 'این ایمیل مال حساب کسب‌وکار است، نه مدیر. ایمیل مدیر را بنویس.' };
+    await out(whose[me.role] || 'این حساب به دفتر مدیریت دسترسی ندارد.');
     return;
   }
+  lastMail(data.session.user.email);
   const { data: level } = await call((a) => a.mfa.getAuthenticatorAssuranceLevel());
   // `fresh`: no authenticator app yet, so a new password may be saved before the second step
   tell({ state: level?.currentLevel === 'aal2' ? 'in' : 'mfa', me, fresh: level?.nextLevel !== 'aal2' });

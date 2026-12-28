@@ -5,23 +5,25 @@ import Field, { Password } from '../public/Field.jsx';
 import OfficeFrame from './Frame.jsx';
 import NewPass, { passFault } from './NewPass.jsx';
 import Setup, { CodeField } from './Setup.jsx';
-import { askReset, check, confirmStep, enter, leave, newPassword, openLink, secondStep, startSample, useBoss } from './server.js';
+import { askReset, check, confirmStep, enter, lastMail, leave, newPassword, openLink, secondStep, startSample, useBoss } from './server.js';
 
 // opened from the "forgot password" email, or from one that is used up
 const recovery = !__HASH__ && /type=recovery/.test(window.location.hash);
 const spent = !__HASH__ && /error_code=/.test(window.location.hash);
+// a direct way to the reset form
+const straight = !__HASH__ && /[?&]reset\b/.test(window.location.search);
 const WAIT = 60;
 
 /** Staff sign-in: password, then an authenticator app's code. Nobody can register here. */
 export default function OfficeLogin({ then }) {
   const { t, go, lang } = useApp();
   const boss = useBoss();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(lastMail);
   const [pass, setPass] = useState('');
   const [again, setAgain] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState(null);
-  const [forgot, setForgot] = useState(spent);
+  const [forgot, setForgot] = useState(spent || straight);
   const [sent, setSent] = useState(false);
   const [wait, setWait] = useState(0);
   const [link, setLink] = useState('');
@@ -36,6 +38,11 @@ export default function OfficeLogin({ then }) {
 
   useEffect(() => {
     if (boss.state === 'load') check();
+    // the emailed link belonged to someone who is not staff: ask for the right email
+    if (boss.state === 'out' && change) {
+      setChange(false);
+      setForgot(true);
+    }
   }, [boss.state]);
   useEffect(() => {
     if (boss.state !== 'in' || change || done) return;
@@ -123,8 +130,11 @@ export default function OfficeLogin({ then }) {
       return '';
     });
   };
-  const sample = () => startSample();
-  const fault = (error || (!second && boss.note)) && (
+  const sample = () => {
+    setChange(false);
+    startSample();
+  };
+  const fault = (error || (!second && !sent && boss.note)) && (
     <p className="bad" role="alert">
       {t(error || boss.note)}
     </p>
