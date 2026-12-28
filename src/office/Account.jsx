@@ -40,17 +40,17 @@ export default function Account({ me }) {
                       {t('از')} {day(x.at)}
                     </small>
                   </span>
-                  {list.length > 1 && (
+                  {
                     <button type="button" className="ghost no" disabled={busy} onClick={() => setDrop(x)}>
                       {t('برداشتن')}
                     </button>
-                  )}
+                  }
                 </li>
               ))}
             </ul>
             {mine.data && list.length < 2 && (
               <>
-                <p>{t('اگر این گوشی گم شود، راه ورود بسته می‌شود. یک گوشی پشتیبان هم اضافه کن.')}</p>
+                <p>{t(list.length ? 'اگر این گوشی گم شود، راه ورود بسته می‌شود. یک گوشی پشتیبان هم اضافه کن.' : 'خاموش است و با ایمیل و رمز وارد می‌شوی. اگر روشنش کنی، بعد از رمز یک کد هم از گوشی‌ات می‌خواهد.')}</p>
                 <button
                   type="button"
                   className="ghost full"
@@ -64,7 +64,7 @@ export default function Account({ me }) {
                   }}
                 >
                   <Icon name="plus" size={20} />
-                  {t('افزودن گوشی پشتیبان')}
+                  {t(list.length ? 'افزودن گوشی پشتیبان' : 'روشن کردن')}
                 </button>
               </>
             )}

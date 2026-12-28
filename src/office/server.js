@@ -105,8 +105,11 @@ export async function check() {
   }
   lastMail(data.session.user.email);
   const { data: level } = await call((a) => a.mfa.getAuthenticatorAssuranceLevel());
-  // `fresh`: no authenticator app yet, so a new password may be saved before the second step
-  tell({ state: level?.currentLevel === 'aal2' ? 'in' : 'mfa', me, fresh: level?.nextLevel !== 'aal2' });
+  // the second step is asked only of someone who turned it on
+  const passed = level?.currentLevel === 'aal2' || level?.nextLevel !== 'aal2';
+  // came in through the emailed link in the last two hours: may set a new password without the old one
+  const mailed = (level?.currentAuthenticationMethods || []).some((x) => ['otp', 'recovery'].includes(x.method) && x.timestamp > Date.now() / 1000 - 7200);
+  tell({ state: passed ? 'in' : 'mfa', me, mailed });
 }
 export async function enter(email, password) {
   const { error } = await call((a) => a.signInWithPassword({ email: email.trim().toLowerCase(), password }));
@@ -167,8 +170,6 @@ export async function dropApp(id) {
     sampleApps = sampleApps.filter((x) => x.id !== id);
     return '';
   }
-  const { data } = await apps();
-  if (!data || data.length < 2) return 'آخرین اپ رمزساز را نمی‌شود برداشت.';
   return (await call((a) => a.mfa.unenroll({ factorId: id }))).error || '';
 }
 /** Asks for the current password first, then signs every other device out. */

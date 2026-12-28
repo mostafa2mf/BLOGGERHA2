@@ -31,7 +31,8 @@ export default function OfficeLogin({ then }) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(spent ? 'این لینک قبلاً باز شده یا وقتش گذشته. یکی تازه بگیر.' : '');
-  const renew = change && (boss.state === 'in' || (boss.state === 'mfa' && boss.fresh));
+  const [offer, setOffer] = useState(straight);
+  const renew = boss.state === 'in' && !boss.sample && (change || (offer && !!boss.mailed));
   const second = boss.state === 'mfa' && !renew;
   // where the reset stands: 1 email, 2 link, 3 app code, 4 new password
   const at = renew ? 4 : second && change ? 3 : forgot && boss.state === 'out' ? (sent ? 2 : 1) : 0;
@@ -45,9 +46,9 @@ export default function OfficeLogin({ then }) {
     }
   }, [boss.state]);
   useEffect(() => {
-    if (boss.state !== 'in' || change || done) return;
+    if (boss.state !== 'in' || renew || done) return;
     if (!then) go('/admin/desk');
-  }, [boss.state, change, done, then, go]);
+  }, [boss.state, renew, done, then, go]);
   useEffect(() => {
     if (!wait) return undefined;
     const timer = setTimeout(() => setWait(wait - 1), 1000);
@@ -125,7 +126,8 @@ export default function OfficeLogin({ then }) {
       if (problem) return problem;
       setPass('');
       setAgain('');
-      setDone(boss.state === 'in');
+      setDone(true);
+      setOffer(false);
       setChange(false);
       return '';
     });
@@ -169,7 +171,7 @@ export default function OfficeLogin({ then }) {
             </span>
             <strong>{t('دفتر مدیریت')}</strong>
             <span className="card-foot">
-              <span>{t(at ? 'بازیابی امن رمز' : 'ورود امن دومرحله‌ای')}</span>
+              <span>{t(at ? 'بازیابی امن رمز' : 'ورود امن')}</span>
             </span>
           </div>
         </aside>
