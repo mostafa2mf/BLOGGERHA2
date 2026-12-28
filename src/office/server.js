@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { enrol, pictureOf, serve } from '../lib/world.js';
-import { addMember, ask, store } from '../lib/server.js';
+import { addMember, ask, askReset as askMember, care, store } from '../lib/server.js';
 import { door, post } from '../lib/door.js';
 
 /** The staff office's own link to the server. The server checks role, permissions and the second step on every request. */
@@ -212,7 +212,13 @@ export async function newPassword(password) {
 }
 
 /** Sends a member the email that lets them choose a new password. The office never sees a password. */
-export const sendReset = async (email) => (now.sample ? '' : (await call((a) => a.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/reset-password' }))).error || '');
+export const sendReset = async (email) => (now.sample ? '' : (await askMember(email)).error || '');
+/** `{ op: 'state' }` or `{ op: 'key', id }`: see lib/server.js. */
+export async function memberCare(body) {
+  if (now.sample) return { data: body.op === 'key' ? { password: 'Sahar-4826-golabi' } : { mail: true } };
+  const { data } = await call((a) => a.getSession());
+  return care(body, data?.session?.access_token);
+}
 /** Every member, newest first, up to 500. */
 export async function everyone() {
   let rows = [];

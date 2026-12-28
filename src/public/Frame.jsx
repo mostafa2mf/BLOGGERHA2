@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { live } from '../lib/server.js';
+import { joining } from '../lib/server.js';
 import { Back, Icon, Link, LangButton, Logo, ThemeButton, useApp } from '../lib/app.jsx';
 
 /** Header and footer of every public page. The admin entrance is deliberately not mentioned here. */
@@ -40,7 +40,7 @@ export default function Frame({ title, children, plain, stage, quiet }) {
       </header>
       <main ref={main} tabIndex={-1} className={plain ? 'plain' : undefined}>
         {plain && <Back />}
-        {plain && !live && (
+        {plain && !joining && window.location.pathname.startsWith('/register') && (
           <p className="demo" role="note">
             <Icon name="lock" />
             {t('نسخه نمایشی است؛ اطلاعات و رمز واقعی ننویس.')}
@@ -67,7 +67,7 @@ export default function Frame({ title, children, plain, stage, quiet }) {
             {t(calm ? 'روشن کردن حرکت' : 'توقف حرکت')}
           </button>
         )}
-        {!live && (
+        {!joining && (
           <button
             type="button"
             onClick={() => {

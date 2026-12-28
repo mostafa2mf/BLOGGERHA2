@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon, Shell, Split, useApp, useBack, useWide } from '../lib/app.jsx';
+import { Icon, Link, Split, useApp, useBack, useWide } from '../lib/app.jsx';
+import { Shell, Wells } from './Glass.jsx';
 import { Chips, Facts, Pages, Reason, Row, Search, Shots, State, useCalmText, useLoad, useWords } from './kit.jsx';
 import { Card, Dots, Meters, Ring, Sparks, Tile, Trend } from './charts.jsx';
 import { act as nativeAct, look as nativeLook, run, useBoss } from './server.js';
@@ -7,7 +8,8 @@ import { liveAdminRoadmap } from './admin-adapter.mjs';
 // The production RPC checks active ADMIN and MFA on every operation.
 const liveRoadmap = liveAdminRoadmap({act:nativeAct,run},true);
 import RoadmapDesk from './RoadmapDesk.jsx';
-import { Lately, Welcome } from './HomeBoard.jsx';
+import { Hero, Lately } from './HomeBoard.jsx';
+import { planFor } from './member-link.js';
 
 const KIND = { user: 'عضویت', campaign: 'کمپین', review: 'ریویو', profile: 'تغییر پروفایل' };
 const TABS = [['', 'همه'], ...Object.entries(KIND)];
@@ -155,6 +157,11 @@ export default function Desk({ me }) {
   const cur=rows.find((r)=>keyOf(r)===open)||rows[0];
   useEffect(()=>{setPage(0);if(preview){setPicked(null);setOpen(null);}},[kind,search,priority,preview]);
   useEffect(()=>setMode(null),[cur&&keyOf(cur)]);
+  // beside the queue there is always an open case: the first one, until another is chosen
+  const beside=useWide(1100);
+  const firstKey=rows[0]?keyOf(rows[0]):null;
+  const known=rows.some(r=>keyOf(r)===open);
+  useEffect(()=>{if(preview&&beside&&!queue.busy&&!known&&open!==firstKey)setOpen(firstKey);},[preview,beside,queue.busy,known,firstKey,open]);
   useBack(!!mode, () => setMode(null));
   useBack(!!picked, () => setPicked(null));
 
@@ -234,6 +241,21 @@ export default function Desk({ me }) {
             </p>
             <h2 dir="auto">{cur.title}</h2>
             {(cur.kind === 'user' || cur.kind === 'profile') && (
+              <Wells
+                rows={p ? [] : [
+                  ['نام', c.name],
+                  ['نام مجموعه', d.brand],
+                  ['اینستاگرام', /instagram\.com\/([\w.]+)/.exec(d.instagram||'')?.[1] && '@'+/instagram\.com\/([\w.]+)/.exec(d.instagram)[1]],
+                  ['فالوور اظهارشده', d.followers && n(d.followers)],
+                  ['شهر', d.city],
+                  ['دسته', d.category],
+                  ['موبایل', d.phone],
+                  ['ایمیل', c.email, true],
+                  ['نشانی', d.address, true],
+                ]}
+              />
+            )}
+            {cur.kind === 'profile' && (
               <Facts
                 rows={[
                   ['نام', p ? p.name : c.name, p ? c.name : undefined],
@@ -337,10 +359,14 @@ export default function Desk({ me }) {
             )}
           </section>
         );
+  const urgent=sample?(full.data?.rows||[]).filter(r=>r.priority==='urgent').length:Number(full.data?.urgent_count||0);
+  const toQueue=()=>document.getElementById('queue')?.scrollIntoView({behavior:'smooth',block:'start'});
+  const choose=(fn,value)=>{setPicked(null);setOpen(null);setKind('');setText('');fn(value);toQueue();};
   if(preview)return (
-    <Shell id="Admin" sub={t('میز مدیر')} title={t('داشبورد')}>
-      <Welcome me={me} total={total} urgent={sample?(full.data?.rows||[]).filter(r=>r.priority==='urgent').length:Number(full.data?.urgent_count||0)} unanswered={joins.data?.unanswered} x={all.data} ready={!!full.data} />
-      <RoadmapDesk sample={sample} api={{act,look}} rows={rows} fullRows={full.data?.rows||[]} urgentCount={full.data?.urgent_count} queue={queue} total={total} filterSettled={filterSettled}
+    <Shell id="Admin" title={t('تصمیم‌ها و برنامه‌ریزی')} sub={t('امروز چه چیزی به تصمیم تو نیاز دارد؟')} action={
+      <Link to="/admin/collaborations" className="cta" onNavigate={()=>planFor({})}><Icon name="plus"/>{t('ایجاد قرار جدید')}</Link>}>
+      <Hero total={total} users={kinds[0].n} urgent={urgent} unanswered={joins.data?.unanswered} week={week.data?.rows||[]} x={all.data} onQueue={()=>choose(setPriority,'')} onUrgent={()=>choose(setPriority,'urgent')} />
+      <RoadmapDesk rows={rows} queue={queue} filterSettled={filterSettled}
         tabs={TABS} kind={kind} setKind={setKind} text={text} setText={setText} priority={priority} setPriority={setPriority}
         page={page} setPage={(next)=>{setPicked(null);setOpen(null);setPage(next);}}
         picked={picked||[]} setPicked={setPicked} busy={busy} onBulk={many} bulkResult={bulkResult}

@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useApp } from '../lib/app.jsx';
 import Frame from './Frame.jsx';
-import { askReset, live, memberStatus, newPassword } from '../lib/server.js';
+import { askReset, live, memberStatus, newPassword, openReset } from '../lib/server.js';
+import { check, leave } from '../member/server.js';
 import { passOk, weakness } from './check.js';
 import Field, { Password } from './Field.jsx';
 
 export default function Reset() {
-  const { t } = useApp();
+  const { t, go } = useApp();
+  const token = useRef(new URLSearchParams(window.location.hash.slice(1)).get('token_hash'));
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
@@ -15,8 +17,10 @@ export default function Reset() {
   const [step, setStep] = useState('form');
   const [pass, setPass] = useState('');
   useEffect(() => {
-    if (!live || !/type=recovery/.test(window.location.hash)) return;
-    memberStatus().then(({ me, error: problem }) =>
+    if (/error_code=/.test(window.location.hash)) setError('لینک کار نمی‌کند یا وقتش گذشته. یکی تازه بگیر.');
+    if (token.current) return setStep('new');
+    if (!live || !/type=recovery/.test(window.location.hash)) return undefined;
+    return void memberStatus().then(({ me, error: problem }) =>
       me ? setStep('new') : setError(problem || 'لینک کار نمی‌کند یا وقتش گذشته. یکی تازه بگیر.'),
     );
   }, []);
@@ -25,6 +29,20 @@ export default function Reset() {
     const weak = passOk(pass) ? weakness(pass) : 'رمز باید ۱۲ کاراکتر، حروف کوچک و بزرگ انگلیسی و یک عدد داشته باشد.';
     if (weak) return setError(weak);
     setBusy(true);
+    if (token.current) {
+      const opened = await openReset(token.current);
+      if (opened.error) {
+        setBusy(false);
+        if (opened.code === 'otp_expired') {
+          token.current = null;
+          setStep('form');
+          return setError('لینک کار نمی‌کند یا وقتش گذشته. یکی تازه بگیر.');
+        }
+        return setError(opened.error);
+      }
+      token.current = null;
+      window.history.replaceState(null, '', '/reset-password');
+    }
     const { error: problem } = await newPassword(pass);
     setBusy(false);
     setError(problem || '');
@@ -58,9 +76,19 @@ export default function Reset() {
           {step === 'done' && (
             <>
               <p role="status">{t('رمزت عوض شد.')}</p>
-              <Link to="/membership-status" className="cta dark">
-                {t('وضعیت عضویت')}
-              </Link>
+              <button
+                type="button"
+                className="cta dark"
+                onClick={async () => {
+                  const who = await check();
+                  if (who.state === 'in') return go('/' + who.me.role.toLowerCase());
+                  if (who.state === 'wait' && who.me.role !== 'ADMIN') return go('/membership-status');
+                  await leave();
+                  return go('/login/blogger');
+                }}
+              >
+                {t('ورود به پنل')}
+              </button>
             </>
           )}
           {step !== 'form' ? null : sent ? (

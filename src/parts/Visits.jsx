@@ -168,7 +168,35 @@ function All({ role, first, extra }) {
   );
 }
 
-function Visit({ id, role, seed, onChange }) {
+/** The five stops of a visit, for the office: what is done, and when. */
+function Journey({ v }) {
+  const { t, day } = useWords();
+  const at = (...names) => v.events?.find((e) => names.includes(e.event))?.created_at;
+  const steps = [
+    ['دعوت یا درخواست', v.created_at || at('INVITE_REQUESTED', 'INVITE_APPROVED') || true],
+    ['تأیید بلاگر', at('INVITE_CONFIRMED') || ['CONFIRMED', 'ATTENDED'].includes(v.status)],
+    ['حضور در محل', at('INVITE_ATTENDED') || v.status === 'ATTENDED'],
+    ['گزارش و عکس', at('REVIEW_PENDING') || !!v.review],
+    ['تأیید و آرشیو', at('REVIEW_APPROVED') || v.review?.status === 'APPROVED'],
+  ];
+  const over = ['CANCELLED', 'REJECTED'].includes(v.status);
+  return (
+    <>
+      <h3 className="part">{t('مسیر همکاری')}</h3>
+      <ol className="journey">
+        {steps.map(([name, when]) => (
+          <li key={name} data-is={when ? 'done' : over ? 'over' : 'wait'}>
+            <i aria-hidden="true" />
+            <span>{t(name)}</span>
+            <small>{when ? (when === true ? t('انجام شد') : day(when)) : t(over ? 'متوقف شد' : 'در انتظار')}</small>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+export function Visit({ id, role, seed, onChange }) {
   const { t, n, time, comma } = useWords();
   const { say } = useApp();
   const { act } = useContext(Office);
@@ -224,6 +252,7 @@ function Visit({ id, role, seed, onChange }) {
           ['دلیل', v.cancellation_reason],
         ]}
       />
+      {admin && <Journey v={v} />}
       {!mode && (
         <div className="acts">
           {admin && v.status === 'REQUESTED' && (

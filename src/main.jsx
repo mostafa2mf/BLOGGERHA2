@@ -11,6 +11,7 @@ import './styles/office.css';
 import './styles/member.css';
 import './styles/unity.css';
 import './styles/directory.css';
+import './styles/glass.css';
 import App from './App.jsx';
 import site from './site.jsx';
 import { firstLang } from './lib/app.jsx';
@@ -30,7 +31,7 @@ window.addEventListener('vite:preloadError', () => {
 
 // The members' site and the staff office are two separate pages. Only the one-file preview holds both.
 // a password link that came back to another page still opens the new-password form
-if (!__HASH__ && /type=recovery/.test(window.location.hash) && window.location.pathname !== '/reset-password')
+if (!__HASH__ && /type=recovery/.test(window.location.hash) && !/^\/(reset-password|admin)/.test(window.location.pathname))
   window.history.replaceState(null, '', '/reset-password' + window.location.hash);
 // Someone waiting for the office's answer opens the app on that answer, and goes in once approved.
 if (!__HASH__ && hasTicket() && /^\/($|login|register)/.test(window.location.pathname)) window.history.replaceState(null, '', '/membership-status');

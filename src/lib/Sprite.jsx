@@ -97,6 +97,36 @@ export default function Sprite() {
         <symbol id="down" viewBox="0 0 24 24">
           <path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14" />
         </symbol>
+        <symbol id="grid" viewBox="0 0 24 24">
+          <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+        </symbol>
+        <symbol id="users" viewBox="0 0 24 24">
+          <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.100.800 3.500 2.700 3.500 5.500" />
+        </symbol>
+        <symbol id="shield" viewBox="0 0 24 24">
+          <path d="M12 3l8 3v5.500c0 5-3.400 8.300-8 9.500-4.600-1.200-8-4.500-8-9.500V6zM8.500 12l2.500 2.500 4.500-4.800" />
+        </symbol>
+        <symbol id="funnel" viewBox="0 0 24 24">
+          <path d="M4 5h16l-6 7.500V19l-4-2v-4.500z" />
+        </symbol>
+        <symbol id="send" viewBox="0 0 24 24">
+          <path d="M4 12l16-8-5 16-3.500-6.500zM11.500 13.500L20 4" />
+        </symbol>
+        <symbol id="go" viewBox="0 0 24 24">
+          <path d="M14.500 6l-6 6 6 6" />
+        </symbol>
+        <symbol id="key" viewBox="0 0 24 24">
+          <path d="M14.500 13.500a4.500 4.500 0 1 0-4.200-3L3 17.800V21h3.200v-2.200h2.200v-2.200h2.200l1.300-1.300M16 8.500h.010" />
+        </symbol>
+        <symbol id="swap" viewBox="0 0 24 24">
+          <path d="M4 8h13l-3.500-3.500M20 16H7l3.500 3.500" />
+        </symbol>
+        <symbol id="db" viewBox="0 0 24 24">
+          <path d="M4 6c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3" />
+        </symbol>
+        <symbol id="alert" viewBox="0 0 24 24">
+          <path d="M12 4l9 16H3zM12 10v4.500M12 17v.500" />
+        </symbol>
         <symbol id="copy" viewBox="0 0 24 24">
         <path d="M9 9h10v11H9zM15 9V4H5v11h4" />
       </symbol>

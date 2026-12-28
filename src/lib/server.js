@@ -5,7 +5,7 @@
 export const HOME = 'https://ktlwqompeiefndufwovx.supabase.co';
 export const KEY = 'sb_publishable_3pi74rRo5NUXxfVNDi7P_g_-wbx7YBw';
 
-/** Open to everyone. Until then the owner can try it by opening any page once on a device with ?live=1 (and ?live=0 to leave). */
+/** Whether anyone may sign up for real. Until then the owner can try it by opening any page once on a device with ?live=1. */
 const OPEN = false;
 const FLAG = 'bloggerha-live';
 
@@ -24,9 +24,10 @@ if (asked === '1') shelf(FLAG, '1');
 if (asked === '0') shelf(FLAG, null);
 // a device with a real request keeps to the real server
 if (/^[0-9a-f]{64}$/.test(shelf('bloggerha-ticket') || '')) shelf(FLAG, '1');
-// links in the server's emails come back with their own marks in the address
-const fromMail = /[#&](access_token|error_code)=/.test(window.location.hash);
-export const live = !__HASH__ && (OPEN || (shelf(FLAG) === '1' && asked !== '0') || asked === '1' || fromMail);
+/** Signing in and resetting a password always reach the real server; ?live=0 shows the sample only. */
+export const live = !__HASH__ && asked !== '0';
+/** Signing up reaches it only when it is open, or on the owner's devices. */
+export const joining = live && (OPEN || shelf(FLAG) === '1' || asked === '1');
 
 /** One sign-in store. Members and staff keep theirs apart. */
 export const store = (name, lasting = true) => {
@@ -51,7 +52,7 @@ const SAY = {
   invalid_credentials: 'ایمیل یا رمز درست نیست.',
   email_not_confirmed: 'درخواستت هنوز منتظر تأیید مدیر است. بعد از تأیید، با همین ایمیل و رمز وارد می‌شوی.',
   otp_expired: 'کد درست نیست یا وقتش گذشته.',
-  over_email_send_rate_limit: 'سقف ایمیل این ساعت پر شد. یک ساعت دیگر دوباره بزن.',
+  over_email_send_rate_limit: 'سقف ایمیل این ساعت پر شد. یک ساعت دیگر دوباره بزن، یا از پشتیبانی رمز تازه بگیر.',
   over_request_rate_limit: 'تلاش‌ها زیاد شد. چند دقیقه صبر کن.',
   weak_password: 'این رمز راحت حدس زده می‌شود.',
   same_password: 'رمز تازه باید با رمز قبلی فرق کند.',
@@ -108,6 +109,7 @@ const keepTicket = (value) => {
   }
   return value || '';
 };
+const realTicket = (x) => /^[0-9a-f]{64}$/.test(x);
 export const hasTicket = () => !!keepTicket();
 export const dropTicket = () => keepTicket('');
 let fresh = null;
@@ -146,7 +148,7 @@ export const shape = (role, f) => {
 /** Asks for membership. The account opens when the office approves it. */
 export async function join(role, f, password) {
   const who = shape(role, f);
-  if (!live) {
+  if (!joining) {
     const { enrol } = await import('./world.js');
     keepTicket(enrol(who));
     return {};
@@ -166,7 +168,7 @@ export const addMember = (who, password, token) => open('/functions/v1/member-jo
 export async function joinStatus() {
   const ticket = keepTicket();
   if (!ticket) return { data: null };
-  if (live) return open('/rest/v1/rpc/join_status_v1', { ticket });
+  if (realTicket(ticket)) return open('/rest/v1/rpc/join_status_v1', { ticket });
   const { profileOf } = await import('./world.js');
   const p = profileOf(ticket);
   return { data: p ? { ...p, sample: p.id } : null };
@@ -178,7 +180,7 @@ export async function enterFresh() {
   return !!who && !(await signIn(who.email, who.password)).error;
 }
 export async function correctJoin(value) {
-  if (live) return open('/rest/v1/rpc/join_correct_v1', { ticket: keepTicket(), value });
+  if (realTicket(keepTicket())) return open('/rest/v1/rpc/join_correct_v1', { ticket: keepTicket(), value });
   const { correct } = await import('./world.js');
   correct(keepTicket(), value);
   return {};
@@ -202,8 +204,18 @@ export const faceSave = () => faceWords((a) => a.registerPasskey());
 
 export const signIn = (email, password) => ask((a) => a.signInWithPassword({ email: email.trim().toLowerCase(), password }));
 export const signOut = () => ask((a) => a.signOut({ scope: 'local' }));
-export const askReset = (email) =>
-  ask((a) => a.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: window.location.origin + '/reset-password' }));
+/** Our own mail first. The database's own mail, which may send only a few an hour, is the way back. */
+export async function askReset(email) {
+  const to = email.trim().toLowerCase();
+  const { data, error } = await open('/functions/v1/member-care', { op: 'reset', email: to });
+  if (data?.ok) return { data };
+  if (error && /زیاد|درست نیست/.test(error)) return { error };
+  return ask((a) => a.resetPasswordForEmail(to, { redirectTo: window.location.origin + '/reset-password' }));
+}
+/** Opens the link of our own mail. Asked only when the new password is sent, so a mail scanner cannot use it up. */
+export const openReset = (token_hash) => ask((a) => a.verifyOtp({ token_hash, type: 'recovery' }));
+/** For the main admin only: `state` tells whether mail is connected, `key` gives a member a new password, shown once. */
+export const care = (body, token) => open('/functions/v1/member-care', body, token);
 export const newPassword = (password) => ask((a) => a.updateUser({ password }));
 
 /** The session behind a member's requests, or null. */

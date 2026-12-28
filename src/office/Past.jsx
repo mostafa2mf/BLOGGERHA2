@@ -1,53 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Icon, Shell, useApp, useBack } from '../lib/app.jsx';
+import { Icon, Split, useApp, useBack } from '../lib/app.jsx';
+import Export from '../parts/Export.jsx';
+import { Kpi, Kpis, Panel, Pill, Shell, Wells } from './Glass.jsx';
+import { SIGN, actionName } from './actions.js';
+import { openMember } from './member-link.js';
 import { Chips, Pages, Reason, Search, State, useCalmText, useLoad, useWords } from './kit.jsx';
 import { act, look } from './server.js';
 
-export const ACTION = {
-  USER_ACTIVE: 'عضویت تأیید شد',
-  USER_REJECTED: 'عضویت رد شد',
-  USER_BLOCKED: 'عضو غیرفعال شد',
-  USER_DELETED: 'عضو حذف شد',
-  CAMPAIGN_ACTIVE: 'کمپین تأیید شد',
-  CAMPAIGN_REJECTED: 'کمپین رد شد',
-  CAMPAIGN_CHANGES: 'کمپین برای اصلاح برگشت',
-  CAMPAIGN_INACTIVE: 'کمپین متوقف شد',
-  CAMPAIGN_DELETED: 'کمپین حذف شد',
-  CAMPAIGN_SUBMIT: 'کمپین فرستاده شد',
-  REVIEW_APPROVED: 'ریویو تأیید شد',
-  REVIEW_REJECTED: 'ریویو رد شد',
-  REVIEW_CHANGES: 'ریویو برای اصلاح برگشت',
-  PROFILE_APPROVED: 'تغییر پروفایل تأیید شد',
-  PROFILE_REJECTED: 'تغییر پروفایل رد شد',
-  REGISTRATION_FIX_REQUESTED: 'اصلاح ثبت‌نام خواسته شد',
-  REGISTRATION_CORRECTED: 'عضو ثبت‌نامش را اصلاح کرد',
-  STAFF_UPDATE: 'دسترسی کارمند عوض شد',
-  CHAT_ARCHIVE: 'گفتگو بسته شد',
-  ADM_NOTE: 'یادداشت داخلی نوشته شد',
-  ADM_ASSIGN: 'مسئول گفتگو عوض شد',
-  ADM_RESTORE: 'مورد حذف‌شده برگشت',
-  ADM_INVITE: 'بلاگر دعوت شد',
-  INVITE_APPROVED: 'درخواست همکاری پذیرفته شد',
-  INVITE_CONFIRMED: 'حضور قطعی شد',
-  INVITE_REJECTED: 'درخواست همکاری رد شد',
-  INVITE_CANCELLED: 'همکاری لغو شد',
-  INVITE_ATTENDED: 'حضور ثبت شد',
-  DELIVERY_SUBMIT: 'لینک انتشار رسید',
-  DELIVERY_APPROVED: 'لینک انتشار تأیید شد',
-  DELIVERY_REJECTED: 'لینک انتشار رد شد',
-  DELIVERY_CHANGES: 'لینک انتشار برای اصلاح برگشت',
-  WAITLIST_REVIEW: 'فهرست انتظار بررسی شد',
-  CAMPAIGN_CHANGE_REQUEST: 'تغییر برنامه درخواست شد',
-  CAMPAIGN_CHANGE_DECIDE: 'درباره تغییر برنامه تصمیم گرفته شد',
-  CASE_OPEN: 'پرونده باز شد',
-  CASE_REPLY: 'به پرونده پاسخ داده شد',
-  CASE_RESOLVE: 'پرونده بسته شد',
-  SCORE_APPEAL: 'به امتیاز اعتراض شد',
-  SCORE_RESOLVE: 'اعتراض امتیاز بررسی شد',
-  SECURITY_RESOLVE: 'محدودیت برداشته شد',
-  INSTAGRAM_BIO_CONFIRMED: 'صفحه اینستاگرام تأیید شد',
-  INITIAL_ADMIN_SETUP: 'مدیر اصلی ساخته شد',
-};
 const KIND = [
   ['', 'همه'],
   ['USER', 'اعضا'],
@@ -55,22 +14,12 @@ const KIND = [
   ['INVITE', 'همکاری‌ها'],
   ['REVIEW', 'ریویوها'],
 ];
-export const SIGN = [
-  [/USER|STATUS|REGISTR|PROFILE|STAFF|ADMIN/, 'user'],
-  [/CAMPAIGN/, 'flag'],
-  [/INVITE|WAITLIST/, 'date'],
-  [/REVIEW|DELIVERY/, 'cam'],
-  [/CHAT|NOTE|ASSIGN/, 'chat'],
-];
-export const actionName = (a) => {
-  const step = a.match(/^STATUS:\w+>(\w+)$/)?.[1];
-  return ACTION[a] || (step ? ACTION['USER_' + step] : '') || a;
-};
 const back = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
 
 export default function Past() {
-  const { t, time, day, comma } = useWords();
-  const { say } = useApp();
+  const { t, n, time, day, comma } = useWords();
+  const { say, go } = useApp();
+  const [open, setOpen] = useState(null);
   const [days, setDays] = useState(30);
   const [text, setText] = useState('');
   const [page, setPage] = useState(0);
@@ -91,8 +40,28 @@ export default function Past() {
     log.again();
   };
   const name = (a) => t(actionName(a));
+  const rows = log.data?.rows || [];
+  const cur = rows.find((r) => r.id === open) || rows[0];
+  const person = cur && /USER|STATUS|PROFILE|REGISTR|MEMBER|NOTE/.test(cur.action) && cur.target_id;
   return (
-    <Shell id="History" sub={t('فقط مدیر اصلی')} title={t('تاریخچه و بازیابی')}>
+    <Shell
+      id="History"
+      sub={t('مسیر تصمیم‌ها، دلیل‌ها و موردهای حذف‌شده')}
+      title={t('تاریخچه و آرشیو')}
+      action={
+        rows.length > 0 && (
+          <Export
+            name="log"
+            sheets={[{ name: 'تاریخچه', rows: [['زمان', 'کار', 'چه کسی', 'دلیل'], ...rows.map((r) => [time(r.created_at), actionName(r.action), r.actor_name || 'سیستم', r.reason || ''])] }]}
+          />
+        )
+      }
+    >
+      <Kpis>
+        <Kpi main icon="hist" label="آخرین رویداد" value={rows[0] && !page ? time(rows[0].created_at) : '…'} note={rows[0] && !page ? name(rows[0].action) : ''} />
+        <Kpi icon="grid" label="رویداد در این صفحه" value={`${n(rows.length)}${log.data?.has_more ? '+' : ''} ${t('ثبت')}`} note={`${n(days)} ${t('روز گذشته')}`} />
+        <Kpi icon="alert" label="سطل بازیابی" value={bin.data ? `${n(bin.data.rows.length)} ${t('مورد')}` : '…'} note={t('قابل برگرداندن')} onPick={() => document.getElementById('bin')?.scrollIntoView({ behavior: 'smooth' })} />
+      </Kpis>
       <div className="tools-row">
         <Search label="جستجوی نام همکار" value={text} onChange={setText} />
         <Chips
@@ -115,59 +84,83 @@ export default function Past() {
           onPick={setDays}
         />
       </div>
-      <div className="two past">
-        <section className="mini card">
-          <h2>{t('تصمیم‌ها')}</h2>
-          {log.data?.rows?.map((r, i, all) => (
-            <div key={r.id} className="log">
-              {(!i || day(all[i - 1].created_at) !== day(r.created_at)) && <h3>{day(r.created_at)}</h3>}
-              <p>
-                <Icon name={SIGN.find(([like]) => like.test(r.action))?.[1] || 'hist'} size={20} />
-                <span>
-                  {name(r.action)}
-                  <small dir="auto">{[r.actor_name || t('سیستم'), r.reason].filter(Boolean).join(comma)}</small>
-                </span>
-                <small>{time(r.created_at).split(/[،,] ?/).pop()}</small>
-              </p>
-            </div>
-          ))}
-          <State from={log} empty={!log.data?.rows?.length && 'در این بازه چیزی ثبت نشده.'} />
+      <Split back="همه رویدادها">
+        <section className="card" aria-label={t('رویدادهای ثبت‌شده')}>
+          <div className="og-rows">
+            {rows.map((r, i, all) => (
+              <div key={r.id} className="log">
+                {(!i || day(all[i - 1].created_at) !== day(r.created_at)) && <h3>{day(r.created_at)}</h3>}
+                <button type="button" className="case" aria-pressed={r === cur} onClick={() => setOpen(r.id)}>
+                  <i className="og-ico">
+                    <Icon name={SIGN.find(([like]) => like.test(r.action))?.[1] || 'hist'} size={20} />
+                  </i>
+                  <span>
+                    <strong>{name(r.action)}</strong>
+                    <small dir="auto">{[r.actor_name || t('سیستم'), r.reason].filter(Boolean).join(comma)}</small>
+                  </span>
+                  <small>{time(r.created_at).split(/[،,] ?/).pop()}</small>
+                  <Icon name="go" size={18} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <State from={log} empty={!rows.length && 'در این بازه چیزی ثبت نشده.'} />
           <Pages page={page} more={log.data?.has_more} onGo={setPage} />
         </section>
-        <div>
-          <section className="glass folder">
-            <h2>{t('سطل بازیابی')}</h2>
-            <p className="kind">{t('بازگرداندن، دعوت‌های لغوشده را دوباره فعال نمی‌کند.')}</p>
-            <div className="mini">
-              {bin.data?.rows?.map((r) => (
-                <p key={r.id}>
-                  <span dir="auto">
-                    {r.title}
-                    <small>
-                      {t(r.kind === 'user' ? 'عضو' : 'کمپین')}
-                      {comma}
-                      {time(r.created_at)}
-                    </small>
-                  </span>
-                  <button type="button" className="ghost" onClick={() => setBring(r)}>
-                    {t('برگرداندن')}
-                  </button>
-                </p>
-              ))}
-            </div>
-            <State from={bin} empty={!bin.data?.rows?.length && 'سطل خالی است.'} />
-            {bring && (
-              <Reason
-                title="دلیل برگرداندن چیست؟"
-                quick={['اشتباهی حذف شد', 'درخواست خود عضو']}
-                action="برگرداندن"
-                onSend={restore}
-                onClose={() => setBring(null)}
-              />
+        {cur && (
+          <section className="glass folder" aria-label={t('جزئیات رویداد')}>
+            <header className="og-line">
+              <h2>{t('جزئیات رویداد')}</h2>
+              <Pill tone="blue">{t('فقط مشاهده')}</Pill>
+            </header>
+            <Wells
+              rows={[
+                ['عملیات', name(cur.action), true],
+                ['زمان', time(cur.created_at)],
+                ['چه کسی', cur.actor_name || t('سیستم')],
+                ['دلیل', cur.reason, true],
+              ]}
+            />
+            {person && (
+              <button
+                type="button"
+                className="ghost full"
+                onClick={() => {
+                  openMember({ id: person });
+                  go('/admin/management');
+                }}
+              >
+                {t('رفتن به پرونده عضو')}
+              </button>
             )}
+            <p className="og-note">{t('این فهرست پاک یا ویرایش نمی‌شود.')}</p>
           </section>
+        )}
+      </Split>
+      <Panel id="bin" title={t('سطل بازیابی')}>
+        <p className="kind">{t('بازگرداندن، دعوت‌های لغوشده را دوباره فعال نمی‌کند.')}</p>
+        <div className="mini">
+          {bin.data?.rows?.map((r) => (
+            <p key={r.id}>
+              <span dir="auto">
+                {r.title}
+                <small>
+                  {t(r.kind === 'user' ? 'عضو' : 'کمپین')}
+                  {comma}
+                  {time(r.created_at)}
+                </small>
+              </span>
+              <button type="button" className="ghost" onClick={() => setBring(r)}>
+                {t('برگرداندن')}
+              </button>
+            </p>
+          ))}
         </div>
-      </div>
+        <State from={bin} empty={!bin.data?.rows?.length && 'سطل خالی است.'} />
+        {bring && (
+          <Reason title="دلیل برگرداندن چیست؟" quick={['اشتباهی حذف شد', 'درخواست خود عضو']} action="برگرداندن" onSend={restore} onClose={() => setBring(null)} />
+        )}
+      </Panel>
     </Shell>
   );
 }

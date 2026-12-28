@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Office, Shell, Split, useApp } from '../lib/app.jsx';
-import { Chips, Pages, Row, Search, State, useCalmText, useLoad, useWords } from './kit.jsx';
-import { act, look, write } from './server.js';
+import { Icon, Office, Sheet, Split, useApp } from '../lib/app.jsx';
+import { Kpi, Kpis, Shell } from './Glass.jsx';
+import { Chips, Face, Pages, Row, Search, State, useCalmText, useLoad, useWords } from './kit.jsx';
+import { act, everyone, look, run, write } from './server.js';
 import { openMember } from './member-link.js';
 import Talk from '../parts/Talk.jsx';
 
@@ -28,7 +29,10 @@ export default function Chats({ me }) {
   const [busy, setBusy] = useState(false);
   const search = useCalmText(text);
   const list = useLoad(() => look('support', { status, search, page }), [status, search, page].join());
-  const rows = list.data?.rows || [];
+  const [side_, setSide] = useState('');
+  const [starting, setStarting] = useState(false);
+  const every = list.data?.rows || [];
+  const rows = every.filter((r) => !side_ || (side_ === 'WAIT' ? r.needs_reply_since : r.kind === side_));
   const cur = rows.find((r) => r.id === open) || rows[0];
   const id = cur?.id;
   const talk = useLoad(async () => (id ? act('chat_get', { id }) : { data: null }), id || '');
@@ -45,13 +49,16 @@ export default function Chats({ me }) {
   const messages = id && talk.data?.messages?.every((m) => m.conversation_id === id) ? talk.data.messages : [];
   const unread = messages.filter((m) => !m.read_at && m.sender_id === cur?.user_id).map((m) => m.id).join('|');
   const reading = useRef(new Set());
+  // the letters already reported as read, so the same ones are not reported again and again
+  const told = useRef('');
   useEffect(() => {
     let gone = false;
     const read = async () => {
-      if (!id || !unread || document.hidden || reading.current.has(id)) return;
+      if (!id || !unread || document.hidden || reading.current.has(id) || told.current === unread) return;
       reading.current.add(id);
       try {
         const { error } = await act('chat_read', { id });
+        if (!error) told.current = unread;
         if (!gone && !error) { talk.again(); list.again(); }
       } catch { /* retry when visible */ }
       finally { reading.current.delete(id); }
@@ -89,10 +96,45 @@ export default function Chats({ me }) {
     if (!error) after?.();
   };
   const staff = side.data?.staff || [];
-  const waiting = rows.filter((r) => r.needs_reply_since).length;
+  const late = every.filter((r) => r.needs_reply_since);
+  const oldest = late.map((r) => r.needs_reply_since).sort()[0];
+  const { badges, sections } = useContext(Office);
+  const waiting = Math.max(late.length, status === 'OPEN' && !search ? badges.Inbox || 0 : 0);
 
   return (
-    <Shell id="Inbox" sub={t('پیام‌های پشتیبانی')} title={waiting ? `${n(waiting)} ${t('نفر منتظر پاسخ')}` : t('همه پاسخ گرفته‌اند')}>
+    <Shell
+      id="Inbox"
+      sub={t('متن، عکس و ویس؛ هر عضو فقط با مدیر حرف می‌زند')}
+      title={t('پیام‌ها و پشتیبانی')}
+      action={
+        sections.includes('Members') && (
+          <button type="button" className="cta" onClick={() => setStarting(true)}>
+            <Icon name="plus" />
+            {t('گفتگوی جدید')}
+          </button>
+        )
+      }
+    >
+      <Kpis>
+        <Kpi main icon="chat" label="پیام‌های تازه" value={waiting ? `${n(waiting)} ${t('بی‌پاسخ')}` : t('همه پاسخ گرفته‌اند')} note={t('صندوق جدا برای هر عضو')} on={side_ === 'WAIT'} onPick={() => setSide(side_ === 'WAIT' ? '' : 'WAIT')} />
+        <Kpi icon="users" label={status === 'ARCHIVED' ? 'گفتگوهای بسته' : status ? 'گفتگوهای باز' : 'همه گفتگوها'} value={`${n(every.length)}${list.data?.has_more ? '+' : ''} ${t('گفتگو')}`} note={t('با بلاگرها و کسب‌وکارها')} />
+        <Kpi icon="clock" label="قدیمی‌ترین انتظار" value={oldest ? ago(oldest) : t('هیچ‌کس')} note={t('اولویت پاسخ')} />
+      </Kpis>
+      {starting && (
+        <NewTalk
+          onClose={() => setStarting(false)}
+          onPick={async (member) => {
+            const { data, error } = await run('chat_start_v1', { member });
+            if (error) return say(error);
+            setStarting(false);
+            setStatus('OPEN');
+            setSide('');
+            setText('');
+            setOpen(data);
+            return list.again();
+          }}
+        />
+      )}
       <div className="tools-row">
         <Search label="جستجوی نام" value={text} onChange={setText} />
         <Chips
@@ -104,6 +146,17 @@ export default function Chats({ me }) {
           ]}
           value={status}
           onPick={setStatus}
+        />
+        <Chips
+          label="از طرف"
+          options={[
+            ['', 'هر دو'],
+            ['BLOGGER', 'بلاگر'],
+            ['BUSINESS', 'کسب‌وکار'],
+            ['WAIT', 'بی‌پاسخ'],
+          ]}
+          value={side_}
+          onPick={setSide}
         />
       </div>
       <Split back="همه گفتگوها">
@@ -198,6 +251,45 @@ export default function Chats({ me }) {
         )}
       </Split>
     </Shell>
+  );
+}
+
+/** Picks an active member to write to. */
+function NewTalk({ onClose, onPick }) {
+  const { t } = useApp();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const all = useLoad(everyone, 'new-talk');
+  const word = text.trim().toLowerCase();
+  const rows = (all.data?.rows || []).filter((r) => r.status === 'ACTIVE' && (!word || [r.name, r.details?.brand, r.email, r.details?.phone].some((x) => String(x || '').toLowerCase().includes(word))));
+  return (
+    <Sheet label={t('گفتگوی جدید')} onClose={onClose}>
+      <h2>{t('گفتگوی جدید')}</h2>
+      <Search label="جستجوی نام" value={text} onChange={setText} />
+      <div className="og-hits">
+        {rows.slice(0, 40).map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            className="case"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await onPick(r.id);
+              setBusy(false);
+            }}
+          >
+            <Face name={r.details?.brand || r.name} path={r.images?.[0]} />
+            <span>
+              <strong dir="auto">{r.details?.brand || r.name}</strong>
+              <small>{t(WHO[r.role])}</small>
+            </span>
+            <Icon name="go" size={18} />
+          </button>
+        ))}
+      </div>
+      <State from={all} empty={!rows.length && 'کسی با این مشخصات پیدا نشد.'} />
+    </Sheet>
   );
 }
 

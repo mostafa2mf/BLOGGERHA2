@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Shell } from '../lib/app.jsx';
+import { Shell } from './Glass.jsx';
 import Export from '../parts/Export.jsx';
 import { Chips, State, useLoad, useWords } from './kit.jsx';
 import { Card, Meters, Tile, Trend } from './charts.jsx';
@@ -30,8 +30,8 @@ export default function Numbers() {
   return (
     <Shell
       id="Stats"
-      sub={t('آمار پلتفرم')}
-      title={x ? `${n(x.active_bloggers)} ${t('بلاگر و')} ${n(x.active_businesses)} ${t('کسب‌وکار فعال')}` : t('آمار')}
+      sub={x ? `${n(x.active_bloggers)} ${t('بلاگر و')} ${n(x.active_businesses)} ${t('کسب‌وکار فعال')}` : t('آمار پلتفرم')}
+      title={t('آمار و روندها')}
     >
       <div className="tools-row">
         <Chips

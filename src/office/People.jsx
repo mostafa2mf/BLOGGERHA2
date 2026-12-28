@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Icon, Sheet, Shell, Split, useApp, useBack } from '../lib/app.jsx';
+import { Icon, Sheet, Split, useApp, useBack } from '../lib/app.jsx';
+import { Kpi, Kpis, Pill, Shell, Wells } from './Glass.jsx';
 import Export from '../parts/Export.jsx';
 import { Switch } from '../parts/Profile.jsx';
 import { Memos, openTalk } from './Chats.jsx';
-import { Face, Facts, Reason, Search, Shots, State, useLoad, useWords } from './kit.jsx';
+import { Face, Reason, Search, Shots, State, useLoad, useWords } from './kit.jsx';
 import AddMember from './AddMember.jsx';
-import { openMember, wantedMember } from './member-link.js';
-import { act, everyone, look, run, sendReset } from './server.js';
+import { openMember, planFor, wantedMember } from './member-link.js';
+import { act, everyone, look, memberCare, run, sendReset } from './server.js';
 
 const GROUP = [
   ['BLOGGER', 'بلاگرها'],
@@ -130,16 +131,31 @@ export default function People({ me }) {
       </span>
     );
   const boss = me.role === 'ADMIN';
+  const care = useLoad(async () => (boss ? memberCare({ op: 'state' }) : { data: null }), 'care');
+  const [made, setMade] = useState('');
+  const active = (r_) => members.filter((r) => r.role === r_ && r.status === 'ACTIVE').length;
+  const pending = members.filter((r) => r.status === 'PENDING').length;
   const [adding, setAdding] = useState(!!want?.add);
 
   return (
-    <Shell id="Members" sub={t('اعضا و کارکنان')} title={t('دفترچه اعضا')}>
-      {boss && (
-        <button type="button" className="cta add-one" onClick={() => setAdding(true)}>
-          <Icon name="plus" />
-          {t('افزودن بلاگر یا کسب‌وکار')}
-        </button>
-      )}
+    <Shell
+      id="Members"
+      sub={t('دفترچه بلاگرها و کسب‌وکارها با پرونده کامل')}
+      title={t('مدیریت اعضا')}
+      action={
+        boss && (
+          <button type="button" className="cta" onClick={() => setAdding(true)}>
+            <Icon name="plus" />
+            {t('افزودن عضو')}
+          </button>
+        )
+      }
+    >
+      <Kpis>
+        <Kpi main icon="users" label="بلاگرهای فعال" value={all.data ? `${n(active('BLOGGER'))} ${t('عضو')}` : '…'} note={t('دیدن فهرست')} on={role === 'BLOGGER' && !status} onPick={() => (setRole('BLOGGER'), setStatus(''), setOpen(null))} />
+        <Kpi icon="shop" label="کسب‌وکارهای فعال" value={all.data ? `${n(active('BUSINESS'))} ${t('عضو')}` : '…'} note={t('دیدن فهرست')} on={role === 'BUSINESS' && !status} onPick={() => (setRole('BUSINESS'), setStatus(''), setOpen(null))} />
+        <Kpi icon="grid" label="درخواست عضویت" value={all.data ? `${n(pending)} ${t('پرونده')}` : '…'} note={t('در انتظار تأیید')} on={status === 'PENDING'} onPick={() => (setRole(''), setStatus('PENDING'), setOpen(null))} />
+      </Kpis>
       {adding && <AddMember onClose={() => setAdding(false)} onDone={all.again} />}
       <div className="who-tabs" role="group" aria-label={t('گروه')}>
         {GROUP.map(([g, name]) => (
@@ -237,7 +253,9 @@ export default function People({ me }) {
                         .join(comma)}
                     </small>
                   </span>
-                  {!['ACTIVE', 'BLOCKED'].includes(r.status) && <em className="late">{t(STATUS[r.status])}</em>}
+                  <span className="col">{t(WHO[r.role])}</span>
+                  <span className="col">{r.details?.city ? t(r.details.city) : ''}</span>
+                  <Pill tone={r.status === 'ACTIVE' ? 'green' : r.status === 'PENDING' ? 'gold' : 'red'}>{t(r.status === 'PENDING' ? 'در انتظار' : r.status === 'REJECTED' ? 'رد شده' : STATUS[r.status])}</Pill>
                 </button>
                 {['BLOGGER', 'BUSINESS'].includes(r.role) && ['ACTIVE', 'BLOCKED'].includes(r.status) && (
                   <button type="button" role="switch" className="mini-switch" aria-checked={r.status === 'ACTIVE'} aria-label={t('فعال بودن') + ' ' + named(r)} disabled={busy} onClick={() => flip(r)}>
@@ -284,6 +302,18 @@ export default function People({ me }) {
                       {t('ایمیل')}
                     </a>
                   )}
+                  {cur.status === 'ACTIVE' && cur.role === 'BLOGGER' && boss && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        planFor({ blogger: id });
+                        move('/admin/collaborations');
+                      }}
+                    >
+                      <Icon name="send" />
+                      {t('دعوت')}
+                    </button>
+                  )}
                   {cur.status === 'ACTIVE' && (boss || me.permissions?.includes('messages')) && (
                     <button type="button" disabled={busy} onClick={talkTo}>
                       <Icon name="chat" />
@@ -299,19 +329,19 @@ export default function People({ me }) {
               </Switch>
             )}
             <h3 className="part">{t('مشخصات')}</h3>
-            <Facts
+            <Wells
               rows={[
-                ['نام', cur.name],
+                ['نام', cur.name, true],
                 ['نام مجموعه', d.brand],
-                ['موبایل', line(d.phone)],
-                ['ایمیل', line(cur.email)],
-                ['نشانی', line(d.address)],
+                ['موبایل', line(d.phone), true],
+                ['ایمیل', line(cur.email), true],
+                ['نشانی', line(d.address), true],
                 ['شهر', d.city],
                 ['دسته', d.category],
                 ['فالوور', d.followers && n(d.followers)],
                 ['سایت', d.website],
-                ['توضیح', d.description],
-                ['دلیل', cur.reason],
+                ['توضیح', d.description, true],
+                ['دلیل', cur.reason, true],
                 ['عضویت از', day(cur.created_at)],
               ]}
             />
@@ -319,8 +349,14 @@ export default function People({ me }) {
               <div className="key-box">
                 <h3 className="part">{t('ورود و رمز')}</h3>
                 <p>{t('رمز عضو قفل‌شده ذخیره می‌شود و هیچ‌کس نمی‌تواند آن را ببیند. اگر یادش رفته، لینک ساخت رمز تازه را برایش بفرست.')}</p>
+                {care.data && (
+                  <button type="button" className="ghost full" disabled={busy} onClick={() => setMode('KEY')}>
+                    <Icon name="key" size={20} />
+                    {t('ساختن رمز موقت')}
+                  </button>
+                )}
                 <button type="button" className="ghost full" disabled={busy} onClick={() => setMode('RESET')}>
-                  <Icon name="lock" size={20} />
+                  <Icon name="mail" size={20} />
                   {t('فرستادن لینک رمز تازه')}
                 </button>
               </div>
@@ -356,7 +392,7 @@ export default function People({ me }) {
                 ))}
               </div>
             )}
-            {!mode && (
+            {mode !== 'DELETED' && (
               <div className="acts">
                 {member && ['REJECTED', 'PENDING'].includes(cur.status) && (
                   <button type="button" className="cta" disabled={busy} onClick={() => decide('ACTIVE', '', 'حساب فعال شد.')}>
@@ -421,6 +457,57 @@ export default function People({ me }) {
             onSend={(r) => go('decision', { id: off.id, kind: 'user', status: 'BLOCKED', reason: r }, 'غیرفعال شد.')}
             onClose={() => setOff(null)}
           />
+        </Sheet>
+      )}
+      {mode === 'KEY' && cur && (
+        <Sheet
+          label={t('ساختن رمز موقت')}
+          onClose={() => {
+            setMode(null);
+            setMade('');
+          }}
+        >
+          <h2>{t(made ? 'رمز تازه آماده است' : 'رمز این عضو عوض شود؟')}</h2>
+          <p>
+            {named(cur)}
+            {comma}
+            <bdi>{cur.email}</bdi>
+          </p>
+          {made ? (
+            <>
+              <p className="og-key" dir="ltr">
+                {made}
+              </p>
+              <p>{t('این رمز فقط همین یک بار دیده می‌شود. به خودش بده تا وارد شود و در پروفایل عوضش کند.')}</p>
+              <button type="button" className="cta" onClick={() => copy(`${cur.email}\n${made}`)}>
+                <Icon name="copy" size={20} />
+                {t('کپی ایمیل و رمز')}
+              </button>
+            </>
+          ) : (
+            <>
+              <p>{t('رمز فعلی‌اش از کار می‌افتد و یک رمز تازه ساخته می‌شود. به عضو خبر داده می‌شود و در تاریخچه می‌ماند.')}</p>
+              <div className="acts">
+                <button
+                  type="button"
+                  className="cta"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    const { data, error } = await memberCare({ op: 'key', id });
+                    setBusy(false);
+                    if (error || !data?.password) return say(error || 'رمز عوض نشد. دوباره بزن.');
+                    return setMade(data.password);
+                  }}
+                >
+                  {t(busy ? 'کمی صبر کن' : 'ساختن رمز')}
+                </button>
+                <button type="button" className="ghost" onClick={() => setMode(null)}>
+                  {t('برگشت')}
+                </button>
+              </div>
+            </>
+          )}
         </Sheet>
       )}
       {mode === 'RESET' && cur && (

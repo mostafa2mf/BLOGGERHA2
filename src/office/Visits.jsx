@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Shell, useApp } from '../lib/app.jsx';
+import { useCallback, useEffect, useState } from 'react';
+import { Icon, useApp } from '../lib/app.jsx';
+import CalendarRoom from './Calendar.jsx';
+import { Shell } from './Glass.jsx';
+import { takePlan } from './member-link.js';
 import { Chips, Facts, Reason, State, useLoad, useWords } from './kit.jsx';
 import List, { Case, plain } from '../parts/Visits.jsx';
 import { act, run, useBoss } from './server.js';
@@ -8,7 +11,9 @@ import MatchingPanel, { MatchingAllowed } from './MatchingPanel.jsx';
 /** Collaborations and everything between a blogger and a business that needs the office. */
 export default function Visits() {
   const { t, n } = useWords();
-  const [part, setPart] = useState('list');
+  const [part, setPart] = useState('month');
+  const [planning, setPlanning] = useState(takePlan);
+  const planned = useCallback(() => setPlanning(null), []);
   const matching = MatchingAllowed(useBoss());
   const { lang } = useApp();
   const more = useLoad(extras, part);
@@ -20,18 +25,36 @@ export default function Visits() {
   const x = more.data;
   const todo = x ? x.records.length + x.proofs.length + x.appeals.length : 0;
   return (
-    <Shell id="Visits" sub={t('بین بلاگر و کسب‌وکار، فقط از راه مدیر')} title={t('همکاری‌ها')}>
+    <Shell
+      id="Visits"
+      sub={t('انتخاب روز، دعوت مستقیم، تغییر زمان و گزارش نهایی')}
+      title={t('همکاری‌ها و رزروها')}
+      action={
+        <button
+          type="button"
+          className="cta"
+          onClick={() => {
+            setPart('month');
+            setPlanning({});
+          }}
+        >
+          <Icon name="plus" />
+          {t('ایجاد قرار')}
+        </button>
+      }
+    >
       <Chips
         label="بخش"
         options={[
-          ['list', 'همکاری‌ها'],
+          ['month', 'تقویم'],
+          ['list', 'فهرست'],
           ['ops', `${t('پرونده و اعتراض')}${todo ? ' ' + n(todo) : ''}`],
           ...(matching ? [['matching', lang === 'en' ? 'Suggested bloggers' : 'تطبیق بلاگرها']] : []),
         ]}
-        value={part === 'matching' && !matching ? 'list' : part}
+        value={part === 'matching' && !matching ? 'month' : part}
         onPick={setPart}
       />
-      <div className="under">{part === 'matching' && matching ? <MatchingPanel /> : part === 'ops' ? <Ops x={x} more={more} /> : <List role="ADMIN" />}</div>
+      <div className="under">{part === 'matching' && matching ? <MatchingPanel /> : part === 'ops' ? <Ops x={x} more={more} /> : part === 'list' ? <List role="ADMIN" /> : <CalendarRoom planning={planning} onPlanned={planned} />}</div>
     </Shell>
   );
 }

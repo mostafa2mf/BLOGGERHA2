@@ -11,6 +11,7 @@ import './styles/office.css';
 import './styles/member.css';
 import './styles/unity.css';
 import './styles/directory.css';
+import './styles/glass.css';
 import App from './App.jsx';
 import map from './office.jsx';
 import { firstLang } from './lib/app.jsx';
