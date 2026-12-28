@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { Office, Shell, Split, useApp } from '../lib/app.jsx';
 import { Chips, Pages, Row, Search, State, useCalmText, useLoad, useWords } from './kit.jsx';
 import { act, look, write } from './server.js';
+import { openMember } from './member-link.js';
 import Talk from '../parts/Talk.jsx';
 
 const WHO = { BLOGGER: 'بلاگر', BUSINESS: 'کسب‌وکار', VISITOR: 'بازدیدکننده' };
@@ -17,7 +18,7 @@ export const openTalk = (id) => (wanted = id);
 
 export default function Chats({ me }) {
   const { t, n, time, ago, comma } = useWords();
-  const { say } = useApp();
+  const { say, go: move } = useApp();
   const [status, setStatus] = useState('OPEN');
   const [text, setText] = useState('');
   const [page, setPage] = useState(0);
@@ -125,6 +126,18 @@ export default function Chats({ me }) {
           <section aria-label={t('گفتگوی باز')} className="talk card">
             <div className="talk-head">
               <h2 dir="auto">{cur.name}</h2>
+              {(me.role === 'ADMIN' || me.permissions?.includes('management')) && cur.kind !== 'VISITOR' && (
+                <button
+                  type="button"
+                  className="fix"
+                  onClick={() => {
+                    openMember({ id: cur.user_id, name: cur.name });
+                    move('/admin/management');
+                  }}
+                >
+                  {t('پرونده عضو')}
+                </button>
+              )}
               <label>
                 <span className="only-heard">{t('مسئول پاسخ')}</span>
                 <select

@@ -1,38 +1,51 @@
 import { useEffect, useState } from 'react';
-import { useApp, useBack } from '../lib/app.jsx';
-import { passOk, weakness, latin } from '../public/check.js';
+import { Icon, Logo, Pic, art, useApp, useBack } from '../lib/app.jsx';
+import { mailOk } from '../public/check.js';
 import Field, { Password } from '../public/Field.jsx';
 import OfficeFrame from './Frame.jsx';
+import NewPass, { passFault } from './NewPass.jsx';
+import Setup, { CodeField } from './Setup.jsx';
 import { askReset, check, confirmStep, enter, leave, newPassword, openLink, secondStep, startSample, useBoss } from './server.js';
 
-const digits = (x) => latin(x).replace(/\D/g, '').slice(0, 6);
-// opened from the "forgot password" email
+// opened from the "forgot password" email, or from one that is used up
 const recovery = !__HASH__ && /type=recovery/.test(window.location.hash);
+const spent = !__HASH__ && /error_code=/.test(window.location.hash);
+const WAIT = 60;
 
 /** Staff sign-in: password, then an authenticator app's code. Nobody can register here. */
 export default function OfficeLogin({ then }) {
-  const { t, go } = useApp();
+  const { t, go, lang } = useApp();
   const boss = useBoss();
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
+  const [again, setAgain] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState(null);
-  const [forgot, setForgot] = useState(false);
+  const [forgot, setForgot] = useState(spent);
   const [sent, setSent] = useState(false);
+  const [wait, setWait] = useState(0);
   const [link, setLink] = useState('');
   const [change, setChange] = useState(recovery);
+  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(spent ? 'این لینک قبلاً باز شده یا وقتش گذشته. یکی تازه بگیر.' : '');
   const renew = change && (boss.state === 'in' || (boss.state === 'mfa' && boss.fresh));
   const second = boss.state === 'mfa' && !renew;
+  // where the reset stands: 1 email, 2 link, 3 app code, 4 new password
+  const at = renew ? 4 : second && change ? 3 : forgot && boss.state === 'out' ? (sent ? 2 : 1) : 0;
 
   useEffect(() => {
     if (boss.state === 'load') check();
   }, [boss.state]);
   useEffect(() => {
-    if (boss.state !== 'in' || change) return;
+    if (boss.state !== 'in' || change || done) return;
     if (!then) go('/admin/desk');
-  }, [boss.state, change, then, go]);
+  }, [boss.state, change, done, then, go]);
+  useEffect(() => {
+    if (!wait) return undefined;
+    const timer = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
   useEffect(() => {
     if (!second) {
       setStep(null);
@@ -49,7 +62,7 @@ export default function OfficeLogin({ then }) {
     };
   }, [second]);
   useBack(second, leave);
-  useBack(forgot, () => setForgot(false));
+  useBack(forgot && boss.state === 'out', () => (sent ? setSent(false) : setForgot(false)));
 
   const work = async (fn) => {
     setBusy(true);
@@ -70,32 +83,44 @@ export default function OfficeLogin({ then }) {
     if (await work(() => confirmStep(step.id, code))) setCode('');
     return undefined;
   };
-  const reset = (e) => {
-    e.preventDefault();
-    if (sent)
-      return work(async () => {
-        setChange(true);
-        const problem = await openLink(link);
-        if (problem) setChange(false);
-        else setPass('');
-        return problem;
-      });
-    if (!email.trim()) return setError('ایمیل کامل نیست، مثلاً name@example.com');
-    return work(async () => {
+  const post = () =>
+    work(async () => {
       const { error: problem, code: why } = await askReset(email);
-      // the last email still works, so its link can be pasted even when no new one may be sent
-      if (!problem || why === 'over_email_send_rate_limit') setSent(true);
+      // an earlier email still works, so its link can be used even when no new one may be sent
+      if (!problem || why === 'over_email_send_rate_limit') {
+        setSent(true);
+        setWait(WAIT);
+      }
+      return problem;
+    });
+  const askMail = (e) => {
+    e.preventDefault();
+    if (!mailOk(email)) return setError('ایمیل کامل نیست، مثلاً name@example.com');
+    return post();
+  };
+  const paste = (e) => {
+    e.preventDefault();
+    if (!link.trim()) return setError('لینک داخل ایمیل را اینجا بچسبان.');
+    return work(async () => {
+      setChange(true);
+      const problem = await openLink(link);
+      if (problem) setChange(false);
+      else setPass('');
       return problem;
     });
   };
   const save = (e) => {
     e.preventDefault();
-    const weak = passOk(pass) ? weakness(pass) : 'رمز باید ۱۲ کاراکتر، حروف کوچک و بزرگ انگلیسی و یک عدد داشته باشد.';
-    if (weak) return setError(weak);
+    const fault = passFault(pass, again, [boss.me?.email, boss.me?.name]);
+    if (fault) return setError(fault);
     return work(async () => {
       const { error: problem } = await newPassword(pass);
-      if (!problem) setChange(false);
-      return problem;
+      if (problem) return problem;
+      setPass('');
+      setAgain('');
+      setDone(boss.state === 'in');
+      setChange(false);
+      return '';
     });
   };
   const sample = () => startSample();
@@ -106,138 +131,140 @@ export default function OfficeLogin({ then }) {
   );
   const button = (text) => (
     <button type="submit" className="cta" disabled={busy} aria-busy={busy}>
-      {t(text)}
+      {t(busy ? 'کمی صبر کن' : text)}
     </button>
   );
-  const title = second ? (step?.qr ? 'ورود دومرحله‌ای را بساز' : 'کد دومرحله‌ای') : forgot ? 'بازیابی رمز' : 'ورود کارکنان';
+  const HEAD = done
+    ? ['رمزت عوض شد', 'دستگاه‌های دیگر از حساب خارج شدند.']
+    : second && step?.qr
+      ? ['ورود دومرحله‌ای را بساز', '']
+      : {
+          0: second ? ['کد دومرحله‌ای', 'کد شش‌رقمی را از اپ رمزساز گوشی‌ات بنویس.'] : ['ورود مدیر', 'با ایمیل کاری و رمزت وارد شو.'],
+          1: ['بازیابی رمز', 'ایمیل مدیر را بنویس تا لینک ساخت رمز تازه برایش برود.'],
+          2: ['ایمیلت را ببین', 'اگر این ایمیل حساب مدیر باشد، لینک برایش رفته است.'],
+          3: ['کد دومرحله‌ای', 'لینک درست بود. حالا کد اپ رمزساز را بزن، بعد رمز تازه می‌سازی.'],
+          4: ['رمز تازه بساز', 'این رمز را جای دیگری استفاده نکن.'],
+        }[at];
+  const num = (x) => (lang === 'en' ? String(x) : String(x).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]));
 
   return (
-    <OfficeFrame title={title} plain>
-      <div className="enter alone" data-role="admin">
-        {boss.state === 'load' && <div className="opening" role="status" aria-label={t('در حال باز شدن')} />}
-        {boss.state === 'out' && !forgot && (
-          <form onSubmit={__HASH__ ? (e) => (e.preventDefault(), sample()) : sign} noValidate>
-            <h1>{t(title)}</h1>
-            {!__HASH__ && (
-              <>
-                <Field
-                  label="ایمیل کاری"
-                  icon="mail"
-                  type="email"
-                  dir="ltr"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="username"
-                />
-                <Password label="رمز عبور" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" />
-                {fault}
-                {button('ادامه')}
-              </>
+    <OfficeFrame title={HEAD[0]} plain stage>
+      <div className="join on-stage office-door" data-role="admin">
+        <aside aria-hidden="true">
+          <div className="member-card">
+            <Pic src={art.rose} alt="" />
+            <span className="card-top">
+              <Logo />
+              <small>{t('مدیر')}</small>
+            </span>
+            <strong>{t('دفتر مدیریت')}</strong>
+            <span className="card-foot">
+              <span>{t(at ? 'بازیابی امن رمز' : 'ورود امن دومرحله‌ای')}</span>
+            </span>
+          </div>
+        </aside>
+        {boss.state === 'load' ? (
+          <div className="opening" role="status" aria-label={t('در حال باز شدن')} />
+        ) : (
+          <form onSubmit={done ? (e) => (e.preventDefault(), setDone(false)) : renew ? save : second ? prove : at === 2 ? paste : at === 1 ? askMail : __HASH__ ? (e) => (e.preventDefault(), sample()) : sign} noValidate>
+            <div className="lede">
+              <h1 aria-live="polite">{t(HEAD[0])}</h1>
+              {HEAD[1] && <p>{t(HEAD[1])}</p>}
+            </div>
+            {at > 0 && !done && (
+              <ol className="dash" aria-label={t('مرحله')}>
+                {[1, 2, 3, 4].map((x) => (
+                  <li key={x} className={x <= at ? 'on' : undefined} aria-current={x === at ? 'step' : undefined}>
+                    <span className="only-heard">{num(x)}</span>
+                  </li>
+                ))}
+              </ol>
             )}
-            {__HASH__ && <p>{t('ورود واقعی فقط روی سایت کار می‌کند. اینجا داشبورد نمونه باز می‌شود.')}</p>}
-            <button
-              type={__HASH__ ? 'submit' : 'button'}
-              className={__HASH__ ? 'cta' : 'ghost full'}
-              onClick={__HASH__ ? undefined : sample}
-            >
-              {t('دیدن داشبورد نمونه')}
-            </button>
-            {!__HASH__ && (
-              <p className="switch">
-                <button
-                  type="button"
-                  className="fix"
-                  onClick={() => {
-                    setForgot(true);
-                    setSent(false);
-                    setError('');
-                  }}
-                >
-                  {t('رمز را فراموش کرده‌ام')}
+            {done && button('ورود به داشبورد')}
+            {boss.state === 'out' && !forgot && (
+              <>
+                {__HASH__ ? (
+                  <p>{t('ورود واقعی فقط روی سایت کار می‌کند. اینجا داشبورد نمونه باز می‌شود.')}</p>
+                ) : (
+                  <>
+                    <Field label="ایمیل کاری" icon="mail" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+                    <Password label="رمز عبور" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" />
+                    {fault}
+                    {button('ادامه')}
+                  </>
+                )}
+                <button type={__HASH__ ? 'submit' : 'button'} className={__HASH__ ? 'cta' : 'ghost full'} onClick={__HASH__ ? undefined : sample}>
+                  {t('دیدن داشبورد نمونه')}
                 </button>
-              </p>
-            )}
-          </form>
-        )}
-        {boss.state === 'out' && forgot && (
-          <form onSubmit={reset} noValidate>
-            <h1>{t(title)}</h1>
-            {sent ? (
-              <>
-                <p role="status">{t('آخرین ایمیل بازیابی را باز کن. اگر نیامده، پوشه هرزنامه را ببین.')}</p>
-                <p>{t('روی لینک داخل ایمیل نزن. انگشتت را رویش نگه دار، کپی کن و اینجا بچسبان.')}</p>
-                <Field
-                  label="لینک داخل ایمیل"
-                  icon="lock"
-                  dir="ltr"
-                  value={link}
-                  onChange={(e) => setLink(e.target.value)}
-                  autoComplete="off"
-                />
-                {fault}
-                {button('ادامه')}
+                {!__HASH__ && (
+                  <p className="switch">
+                    <button
+                      type="button"
+                      className="fix"
+                      onClick={() => {
+                        setForgot(true);
+                        setSent(false);
+                        setError('');
+                      }}
+                    >
+                      {t('رمز را فراموش کرده‌ام')}
+                    </button>
+                  </p>
+                )}
               </>
-            ) : (
+            )}
+            {at === 1 && (
               <>
-                <Field label="ایمیل کاری" icon="mail" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Field label="ایمیل کاری" icon="mail" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
                 {fault}
                 {button('فرستادن لینک')}
-                <button
-                  type="button"
-                  className="ghost full"
-                  onClick={() => {
-                    setSent(true);
-                    setError('');
-                  }}
-                >
-                  {t('ایمیلش را دارم')}
+                <p className="switch">
+                  <button
+                    type="button"
+                    className="fix"
+                    onClick={() => {
+                      setSent(true);
+                      setError('');
+                    }}
+                  >
+                    {t('ایمیلش را دارم')}
+                  </button>
+                </p>
+              </>
+            )}
+            {at === 2 && (
+              <>
+                <ol className="todo">
+                  <li>{t('آخرین ایمیل Supabase را باز کن. اگر نیست، پوشه هرزنامه را ببین.')}</li>
+                  <li>{t('روی Reset Password بزن. همان‌جا رمز تازه می‌سازی.')}</li>
+                </ol>
+                <details open={!!link || undefined}>
+                  <summary>{t('لینک باز نشد؟ اینجا بچسبان')}</summary>
+                  <Field label="لینک داخل ایمیل" icon="lock" dir="ltr" value={link} onChange={(e) => setLink(e.target.value)} autoComplete="off" hint="انگشتت را روی لینک نگه دار و کپی کن." />
+                  {button('ادامه')}
+                </details>
+                {fault}
+                <button type="button" className="ghost full" disabled={busy || wait > 0} onClick={() => (mailOk(email) ? post() : setSent(false))}>
+                  <Icon name="mail" size={20} />
+                  {t('فرستادن دوباره')} {wait > 0 && num(wait)}
                 </button>
               </>
             )}
-          </form>
-        )}
-        {second && (
-          <form onSubmit={prove} noValidate>
-            <h1>{t(title)}</h1>
-            {step?.qr && (
+            {second && (
               <>
-                <p>{t('با گوشی هستی؟ دکمه را بزن تا در اپ رمزساز همین گوشی باز شود، بعد کد شش‌رقمی آن را اینجا بنویس. فقط همین یک بار لازم است.')}</p>
-                <a className="ghost full" href={step.uri}>
-                  {t('باز کردن در اپ رمزساز')}
-                </a>
-                <p>{t('با کامپیوتر هستی؟ این تصویر را با گوشی اسکن کن.')}</p>
-                <img className="qr" src={step.qr} alt={t('تصویر کد برای اپ رمزساز')} />
-                <details>
-                  <summary>{t('اسکن نمی‌شود؟')}</summary>
-                  <p>{t('این کلید را در اپ بنویس و به کسی نده:')}</p>
-                  <p className="secret" dir="ltr">
-                    {step.secret}
-                  </p>
-                </details>
+                {step?.qr && <Setup step={step} />}
+                <CodeField value={code} onChange={setCode} />
+                {fault}
+                {button(change ? 'ادامه' : 'ورود')}
               </>
             )}
-            {step && !step.qr && !step.error && <p>{t('کد شش‌رقمی را از اپ رمزساز گوشی‌ات بنویس.')}</p>}
-            <Field
-              label="کد شش‌رقمی"
-              icon="lock"
-              className="code"
-              dir="ltr"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="000000"
-              value={code}
-              onChange={(e) => setCode(digits(e.target.value))}
-            />
-            {fault}
-            {button('ورود')}
-          </form>
-        )}
-        {renew && (
-          <form onSubmit={save} noValidate>
-            <h1>{t('رمز تازه')}</h1>
-            <Password label="رمز تازه" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" />
-            {fault}
-            {button('ذخیره رمز تازه')}
+            {renew && (
+              <>
+                <NewPass pass={pass} again={again} onPass={(x) => (setPass(x), setError(''))} onAgain={(x) => (setAgain(x), setError(''))} own={[boss.me?.email, boss.me?.name]} />
+                {fault}
+                {button('ذخیره رمز تازه')}
+              </>
+            )}
           </form>
         )}
       </div>

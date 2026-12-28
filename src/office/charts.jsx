@@ -2,10 +2,11 @@ import { Icon } from '../lib/app.jsx';
 import { useWords } from './kit.jsx';
 
 /** One number on a card. `tone`: plain, pearl (light on dark) or gold. */
-export function Tile({ icon, name, value, note, tone, children }) {
+export function Tile({ icon, name, value, note, tone, on, onPick, children }) {
   const { t } = useWords();
+  const Box = onPick ? 'button' : 'div';
   return (
-    <div className={'tile ' + (tone || '')}>
+    <Box className={'tile ' + (tone || '')} {...(onPick && { type: 'button', 'aria-pressed': on, onClick: onPick })}>
       <span className="tile-name">
         <Icon name={icon} size={20} />
         {t(name)}
@@ -13,7 +14,7 @@ export function Tile({ icon, name, value, note, tone, children }) {
       <strong>{value}</strong>
       {note && <small>{note}</small>}
       {children}
-    </div>
+    </Box>
   );
 }
 export const Sparks = ({ values }) => {

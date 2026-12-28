@@ -48,9 +48,9 @@ function Signed({ boss, id, Real }) {
       signs.forEach((s) => window.removeEventListener(s, stay));
     };
   }, []);
-  const value = useMemo(() => ({ me: boss.me, sample: boss.sample, sections, badges, leave, act, run, picture, sound }), [boss, sections, badges]);
+  const value = useMemo(() => ({ me: boss.me, sample: boss.sample, sections, badges, leave, act, run, picture, sound, account: '/admin/account' }), [boss, sections, badges]);
   return (
-    <Office.Provider value={value}>{sections.includes(id) ? <Real me={boss.me} /> : <Elsewhere first={sections[0]} />}</Office.Provider>
+    <Office.Provider value={value}>{sections.includes(id) || id === 'Account' ? <Real me={boss.me} /> : <Elsewhere first={sections[0]} />}</Office.Provider>
   );
 }
 const PATH = {
@@ -60,6 +60,7 @@ const PATH = {
   Members: '/admin/management',
   Stats: '/admin/stats',
   History: '/admin/logs',
+  Account: '/admin/account',
 };
 /** A staff member without this permission goes to the first section they do have. */
 function Elsewhere({ first }) {

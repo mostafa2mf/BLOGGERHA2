@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Shell, useApp, useBack } from '../lib/app.jsx';
+import { Icon, Shell, useApp, useBack } from '../lib/app.jsx';
 import { Chips, Pages, Reason, Search, State, useCalmText, useLoad, useWords } from './kit.jsx';
-import { act, leave, leaveAll, look } from './server.js';
+import { act, look } from './server.js';
 
 const ACTION = {
   USER_ACTIVE: 'عضویت تأیید شد',
@@ -48,16 +48,32 @@ const ACTION = {
   INSTAGRAM_BIO_CONFIRMED: 'صفحه اینستاگرام تأیید شد',
   INITIAL_ADMIN_SETUP: 'مدیر اصلی ساخته شد',
 };
+const KIND = [
+  ['', 'همه'],
+  ['USER', 'اعضا'],
+  ['CAMPAIGN', 'آفرها'],
+  ['INVITE', 'همکاری‌ها'],
+  ['REVIEW', 'ریویوها'],
+];
+const SIGN = [
+  [/USER|STATUS|REGISTR|PROFILE|STAFF|ADMIN/, 'user'],
+  [/CAMPAIGN/, 'flag'],
+  [/INVITE|WAITLIST/, 'date'],
+  [/REVIEW|DELIVERY/, 'cam'],
+  [/CHAT|NOTE|ASSIGN/, 'chat'],
+];
 const back = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
 
 export default function Past() {
-  const { t, time, comma } = useWords();
+  const { t, time, day, comma } = useWords();
   const { say } = useApp();
   const [days, setDays] = useState(30);
   const [text, setText] = useState('');
   const [page, setPage] = useState(0);
   const [bring, setBring] = useState(null);
-  const search = useCalmText(text);
+  const [kind, setKind] = useState('');
+  const typed = useCalmText(text);
+  const search = typed || kind;
   const log = useLoad(() => look('history', { from: back(days), to: back(-1), search, page }), [days, search, page].join());
   const bin = useLoad(() => look('trash'), 'once');
   useEffect(() => setPage(0), [days, search]);
@@ -79,6 +95,15 @@ export default function Past() {
       <div className="tools-row">
         <Search label="جستجوی نام همکار" value={text} onChange={setText} />
         <Chips
+          label="نوع"
+          options={KIND}
+          value={text ? '' : kind}
+          onPick={(k) => {
+            setText('');
+            setKind(k);
+          }}
+        />
+        <Chips
           label="بازه"
           options={[
             [7, '۷ روز'],
@@ -92,14 +117,18 @@ export default function Past() {
       <div className="two past">
         <section className="mini card">
           <h2>{t('تصمیم‌ها')}</h2>
-          {log.data?.rows?.map((r) => (
-            <p key={r.id}>
-              <span>
-                {name(r.action)}
-                <small dir="auto">{[r.actor_name || t('سیستم'), r.reason].filter(Boolean).join(comma)}</small>
-              </span>
-              <small>{time(r.created_at)}</small>
-            </p>
+          {log.data?.rows?.map((r, i, all) => (
+            <div key={r.id} className="log">
+              {(!i || day(all[i - 1].created_at) !== day(r.created_at)) && <h3>{day(r.created_at)}</h3>}
+              <p>
+                <Icon name={SIGN.find(([like]) => like.test(r.action))?.[1] || 'hist'} size={20} />
+                <span>
+                  {name(r.action)}
+                  <small dir="auto">{[r.actor_name || t('سیستم'), r.reason].filter(Boolean).join(comma)}</small>
+                </span>
+                <small>{time(r.created_at).split(/[،,] ?/).pop()}</small>
+              </p>
+            </div>
           ))}
           <State from={log} empty={!log.data?.rows?.length && 'در این بازه چیزی ثبت نشده.'} />
           <Pages page={page} more={log.data?.has_more} onGo={setPage} />
@@ -135,18 +164,6 @@ export default function Past() {
                 onClose={() => setBring(null)}
               />
             )}
-          </section>
-          <section className="mini safe card">
-            <h2>{t('امنیت مدیر')}</h2>
-            <p>{t('ورود دومرحله‌ای همیشه روشن است و بعد از ۳۰ دقیقه بی‌کاری، خودکار خارج می‌شوی.')}</p>
-            <div className="acts">
-              <button type="button" className="ghost" onClick={leave}>
-                {t('خروج از حساب')}
-              </button>
-              <button type="button" className="ghost no" onClick={leaveAll}>
-                {t('خروج از همه دستگاه‌ها')}
-              </button>
-            </div>
           </section>
         </div>
       </div>

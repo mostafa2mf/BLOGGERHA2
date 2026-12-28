@@ -2,14 +2,14 @@ import { useEffect, useRef } from 'react';
 import { Back, LangButton, Link, Logo, ThemeButton, useApp } from '../lib/app.jsx';
 
 /** Header and footer of the staff office. The members' site never links here. */
-export default function OfficeFrame({ title, children, plain }) {
+export default function OfficeFrame({ title, children, plain, stage }) {
   const { t, calm, setCalm } = useApp();
   const main = useRef(null);
   useEffect(() => {
     document.title = t(title);
   }, [title, t]);
   return (
-    <div className={plain ? 'site inner office' : 'site office'}>
+    <div className={(plain ? 'site inner office' : 'site office') + (stage ? ' staged' : '')}>
       <button type="button" className="skip" onClick={() => main.current?.focus()}>
         {t('پرش به محتوا')}
       </button>

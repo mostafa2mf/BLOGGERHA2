@@ -3,8 +3,9 @@ import { Icon, Shell, Split, useApp, useBack } from '../lib/app.jsx';
 import Export from '../parts/Export.jsx';
 import { Switch } from '../parts/Profile.jsx';
 import { Memos, openTalk } from './Chats.jsx';
-import { Chips, Facts, Pages, Reason, Row, Search, Shots, State, useCalmText, useLoad, useWords } from './kit.jsx';
+import { Chips, Face, Facts, Pages, Reason, Row, Search, Shots, State, useCalmText, useLoad, useWords } from './kit.jsx';
 import AddMember from './AddMember.jsx';
+import { openMember, wantedMember } from './member-link.js';
 import { act, look, run } from './server.js';
 
 const GROUP = [
@@ -32,9 +33,9 @@ export default function People({ me }) {
   const { say, go: move } = useApp();
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => wantedMember()?.name || '');
   const [page, setPage] = useState(0);
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(() => wantedMember()?.id || null);
   const [mode, setMode] = useState(null);
   const [memo, setMemo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,6 +52,9 @@ export default function People({ me }) {
   const member = cur && !['ADMIN', 'STAFF'].includes(cur.role);
   const file = useLoad(async () => (member ? look('member', { id }) : { data: null }), id || '');
   useEffect(() => setPage(0), [role, status, search]);
+  useEffect(() => {
+    openMember(null);
+  }, []);
   useEffect(() => {
     setMode(null);
     setMemo('');
@@ -70,6 +74,7 @@ export default function People({ me }) {
   };
   const decide = (next, reason, words) => go('decision', { kind: 'user', status: next, reason }, words);
   const d = cur?.details || {};
+  const insta = /^https:\/\/(?:www\.)?instagram\.com\/([\w.]+)\/?$/.exec(d.instagram || '')?.[1];
   const boss = me.role === 'ADMIN';
   const [adding, setAdding] = useState(false);
 
@@ -98,7 +103,6 @@ export default function People({ me }) {
             </select>
           </label>
         )}
-      </div>
       {rows.length > 0 && (
         <Export
           name="members"
@@ -119,6 +123,7 @@ export default function People({ me }) {
           ]}
         />
       )}
+      </div>
       <Split back="همه اعضا">
         <section aria-label={t('فهرست اعضا')} className="card">
           {rows.map((r) => (
@@ -127,9 +132,11 @@ export default function People({ me }) {
               on={r === cur}
               onOpen={() => setOpen(r.id)}
               name={r.name}
+              path={r.images?.[0]}
               line={[
                 t(r.role === 'ADMIN' ? 'مدیر اصلی' : r.role === 'STAFF' ? 'کارمند' : r.role === 'BUSINESS' ? 'کسب‌وکار' : 'بلاگر'),
                 r.details?.city,
+                r.details?.followers && n(r.details.followers) + ' ' + t('فالوور'),
               ]
                 .filter(Boolean)
                 .join(comma)}
@@ -142,13 +149,17 @@ export default function People({ me }) {
         </section>
         {cur && (
           <section aria-label={t('پرونده عضو')} className="glass folder" aria-busy={busy}>
-            <h2 dir="auto">{cur.name}</h2>
+            <div className="who-head">
+              <Face name={cur.name} path={cur.images?.[0]} />
+              <h2 dir="auto">{cur.name}</h2>
+            </div>
             <Facts
               rows={[
                 ['وضعیت', t(STATUS[cur.status])],
                 ['دلیل', cur.reason],
                 ['ایمیل', cur.email],
-                ['موبایل', d.phone && <bdi>{d.phone}</bdi>],
+                ['موبایل', d.phone && <a href={'tel:' + d.phone}>{d.phone}</a>],
+                ['اینستاگرام', insta && <a href={d.instagram} target="_blank" rel="noreferrer">@{insta}</a>],
                 ['نام مجموعه', d.brand],
                 ['شهر', d.city],
                 ['دسته', d.category],

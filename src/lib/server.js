@@ -29,7 +29,7 @@ const fromMail = /[#&](access_token|error_code)=/.test(window.location.hash);
 export const live = !__HASH__ && (OPEN || (shelf(FLAG) === '1' && asked !== '0') || asked === '1' || fromMail);
 
 /** One sign-in store. Members and staff keep theirs apart. */
-export const store = (name) => {
+export const store = (name, lasting = true) => {
   let made;
   return () =>
     (made ??= import('@supabase/auth-js').then(
@@ -38,9 +38,9 @@ export const store = (name) => {
           url: HOME + '/auth/v1',
           headers: { apikey: KEY },
           storageKey: name,
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: true,
+          persistSession: lasting,
+          autoRefreshToken: lasting,
+          detectSessionInUrl: lasting,
           flowType: 'implicit',
         }),
     ));
@@ -57,6 +57,8 @@ const SAY = {
   same_password: 'رمز تازه باید با رمز قبلی فرق کند.',
   mfa_verification_failed: 'کد درست نیست یا وقتش گذشته.',
   mfa_challenge_expired: 'کد درست نیست یا وقتش گذشته.',
+  reauthentication_needed: 'برای امنیت، یک بار خارج و دوباره وارد شو، بعد رمز را عوض کن.',
+  insufficient_aal: 'اول کد دومرحله‌ای را بزن.',
   signup_disabled: 'ثبت‌نام فعلاً بسته است.',
   email_address_invalid: 'این ایمیل پذیرفته نمی‌شود.',
 };

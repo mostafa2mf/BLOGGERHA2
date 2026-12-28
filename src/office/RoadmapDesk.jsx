@@ -95,10 +95,11 @@ export default function RoadmapDesk({sample=true,api,rows,fullRows,urgentCount,q
  const urgent=sample?fullRows.filter(r=>r.priority==='urgent').length:Number(urgentCount||0);
  const flip=(k)=>setPicked(selected.includes(k)?selected.filter(x=>x!==k):[...selected,k]);
  const ready=filterSettled&&!queue.busy&&!queue.error&&!busy;
+ const toWeek=()=>document.getElementById('week')?.scrollIntoView({behavior:'smooth',block:'start'});
  const bulkRows=bulkResult?.results||[];
  return <div className="desk-x">
   <div className="rd-metrics">
-   {[[total,'پرونده منتظر'],[urgent,'فوری'],[stats.appointments,'قرار این هفته'],[stats.free,'جای خالی']].map(([value,label],i)=><div className={'rd-stat '+(i===1&&value?'urgent':'')} key={label}><b>{n(value)}</b><span>{t(label)}</span></div>)}
+   {[[total,'پرونده منتظر',()=>{setText('');setKind('');change(setPriority,'');}],[urgent,'فوری',()=>change(setPriority,'urgent')],[stats.appointments,'قرار این هفته',toWeek],[stats.free,'جای خالی',toWeek]].map(([value,label,onClick],i)=><button type="button" className={'rd-stat '+(i===1&&value?'urgent':'')} key={label} onClick={onClick}><b>{n(value)}</b><span>{t(label)}</span></button>)}
   </div>
   <section className="rd-panel" aria-label={t('صف تصمیم')}>
    <div className="rd-heading"><h2>{t('صف تصمیم')}</h2><button type="button" className="ghost" aria-pressed={priority==='urgent'} onClick={()=>change(setPriority,priority==='urgent'?'':'urgent')}>{t(priority==='urgent'?'نمایش همه':'فقط فوری‌ها')}</button></div>
@@ -117,7 +118,7 @@ export default function RoadmapDesk({sample=true,api,rows,fullRows,urgentCount,q
    {bulkResult&&<div aria-live="polite">{bulkResult.error?<p className="rd-error">{t(bulkResult.error)}</p>:<><strong>{n(bulkResult.approved)} {t('تأیید شد')}{bulkResult.failed>0&&'، '+n(bulkResult.failed)+' '+t('تأیید نشد')}</strong>{bulkRows.filter(r=>!r.ok).map(r=><p key={r.kind+':'+r.id} className="rd-error">{r.title}: {t(r.error)}</p>)}</>}</div>}
    {(page>0||queue.data?.has_more)&&<div className="rd-pages"><button type="button" className="ghost" disabled={!page||!ready} onClick={()=>setPage(page-1)}>{t('قبلی')}</button><span>{n(page+1)}</span><button type="button" className="ghost" disabled={!queue.data?.has_more||!ready} onClick={()=>setPage(page+1)}>{t('بعدی')}</button></div>}
   </section>
-  <Agenda api={api} onStats={setStats}/>
+  <div id="week"><Agenda api={api} onStats={setStats}/></div>
   {open&&detail&&<Dialog title={t('پرونده')} close={closeDetail}>{detail}</Dialog>}
  </div>;
 }

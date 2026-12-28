@@ -392,8 +392,8 @@ export function useSignOut() {
 export function Shell({ id, sub, title, rich, cover, action, children }) {
   const { t } = useApp();
   const signOut = useSignOut();
-  const role = Object.keys(NAV).find((r) => NAV[r].items.some((n) => n.id === id));
   const real = useContext(Office);
+  const role = Object.keys(NAV).find((r) => NAV[r].items.some((n) => n.id === id)) || 'admin';
   const items = real.sections ? NAV[role].items.filter((n) => real.sections.includes(n.id)) : NAV[role].items;
   const { badges } = real;
   const main = useRef(null);
@@ -440,6 +440,11 @@ export function Shell({ id, sub, title, rich, cover, action, children }) {
             <ThemeButton />
             <LangButton />
             {real.notes && <Bell />}
+            {real.account && (
+              <Link to={real.account} className="face own" aria-label={t('حساب من')} aria-current={id === 'Account' ? 'page' : undefined}>
+                {[...(real.me?.name || 'م').trim()][0]}
+              </Link>
+            )}
           </div>
         </header>
         <main ref={main} tabIndex={-1}>

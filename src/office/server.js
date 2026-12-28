@@ -6,6 +6,8 @@ import { door, post } from '../lib/door.js';
 /** The staff office's own link to the server. The server checks role, permissions and the second step on every request. */
 const auth = store('bloggerha-office');
 const call = (fn) => ask(fn, auth);
+// only proves the current password; its session is never kept and is closed at once
+const proof = store('bloggerha-office-proof', false);
 
 // ---- who is signed in: 'load', 'out', 'mfa' (password done, second step missing) or 'in'
 let now = { state: __HASH__ ? 'out' : 'load', me: null };
@@ -106,8 +108,8 @@ export async function enter(email, password) {
 export async function secondStep() {
   const { data, error } = await call((a) => a.mfa.listFactors());
   if (error) return { error };
-  const ready = data.totp?.[0];
-  if (ready) return { id: ready.id };
+  const ready = (data.totp || []).map((f) => f.id);
+  if (ready.length) return { id: ready };
   // leftovers of an unfinished setup would block a new one
   for (const old of (data.all || []).filter((f) => f.status !== 'verified')) await call((a) => a.mfa.unenroll({ factorId: old.id }));
   const made = await call((a) => a.mfa.enroll({ factorType: 'totp', friendlyName: 'bloggerha-office', issuer: 'Bloggerha' }));
@@ -115,11 +117,60 @@ export async function secondStep() {
   return { id: made.data.id, qr: made.data.totp.qr_code, secret: made.data.totp.secret, uri: made.data.totp.uri };
 }
 export async function confirmStep(factorId, code) {
-  const { error } = await call((a) => a.mfa.challengeAndVerify({ factorId, code }));
+  let error;
+  // a code may come from the main phone or from the spare one
+  for (const id of [factorId].flat()) {
+    ({ error } = await call((a) => a.mfa.challengeAndVerify({ factorId: id, code })));
+    if (!error) break;
+  }
   if (error) return error;
   await check();
   return '';
 }
+
+// ---- the signed-in admin's own account
+let sampleApps = [{ id: 'one', name: 'گوشی اصلی', at: '2026-12-27T21:55:00Z' }];
+export async function apps() {
+  if (now.sample) return { data: sampleApps };
+  const { data, error } = await call((a) => a.mfa.listFactors());
+  return error ? { error } : { data: (data.totp || []).map((f) => ({ id: f.id, name: f.friendly_name, at: f.created_at })) };
+}
+/** Starts a spare authenticator app, so a lost phone does not lock the office. */
+export async function addApp() {
+  if (now.sample) return { id: 'two', secret: 'SAMPLE', uri: '' };
+  const { data } = await call((a) => a.mfa.listFactors());
+  for (const old of (data?.all || []).filter((f) => f.status !== 'verified')) await call((a) => a.mfa.unenroll({ factorId: old.id }));
+  const made = await call((a) => a.mfa.enroll({ factorType: 'totp', friendlyName: 'bloggerha-spare-' + Date.now().toString(36), issuer: 'Bloggerha' }));
+  if (made.error) return { error: made.error };
+  return { id: made.data.id, qr: made.data.totp.qr_code, secret: made.data.totp.secret, uri: made.data.totp.uri };
+}
+export async function proveApp(id, code) {
+  if (now.sample) {
+    sampleApps = [...sampleApps, { id, name: 'گوشی پشتیبان', at: new Date().toISOString() }];
+    return '';
+  }
+  return (await call((a) => a.mfa.challengeAndVerify({ factorId: id, code }))).error || '';
+}
+export async function dropApp(id) {
+  if (now.sample) {
+    sampleApps = sampleApps.filter((x) => x.id !== id);
+    return '';
+  }
+  const { data } = await apps();
+  if (!data || data.length < 2) return 'آخرین اپ رمزساز را نمی‌شود برداشت.';
+  return (await call((a) => a.mfa.unenroll({ factorId: id }))).error || '';
+}
+/** Asks for the current password first, then signs every other device out. */
+export async function changePassword(old, next) {
+  if (now.sample) return '';
+  const { data } = await call((a) => a.getUser());
+  if (!data?.user) return 'دوباره وارد شو و باز امتحان کن.';
+  const known = await ask((a) => a.signInWithPassword({ email: data.user.email, password: old }), proof);
+  if (known.error) return known.code === 'invalid_credentials' ? 'رمز فعلی درست نیست.' : known.error;
+  await ask((a) => a.signOut({ scope: 'local' }), proof);
+  return (await newPassword(next)).error || '';
+}
+export const leaveOthers = async () => (now.sample ? '' : (await call((a) => a.signOut({ scope: 'others' }))).error || '');
 export const askReset = (email) =>
   call((a) => a.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: window.location.origin + '/admin/login' }));
 /** Opens the emailed reset link when it was pasted here. Takes the link itself, or the address it led to. */
@@ -141,7 +192,12 @@ export async function openLink(text) {
   await check();
   return now.state === 'out' ? now.note : '';
 }
-export const newPassword = (password) => call((a) => a.updateUser({ password }));
+export async function newPassword(password) {
+  const answer = await call((a) => a.updateUser({ password }));
+  // whoever else was signed in with the old password is out
+  if (!answer.error) await call((a) => a.signOut({ scope: 'others' }));
+  return answer;
+}
 
 /** Adds a member who can sign in at once, with the password shown to the office. */
 export async function add(who, password) {

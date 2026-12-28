@@ -19,6 +19,14 @@ export default function Numbers() {
   const [days, setDays] = useState(30);
   const all = useLoad(() => look('analytics', { days }), days);
   const x = all.data;
+  const [pick, setPick] = useState('registrations');
+  const share = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const change = (k) => {
+    const [now, was] = [x.current[k] || 0, x.previous[k] || 0];
+    if (!was) return t('بازه قبل') + ' ' + n(was);
+    const d = share(now - was, was);
+    return d ? `${n(Math.abs(d))}٪ ${t(d > 0 ? 'بیشتر از قبل' : 'کمتر از قبل')}` : t('مثل بازه قبل');
+  };
   return (
     <Shell
       id="Stats"
@@ -67,13 +75,23 @@ export default function Numbers() {
                 key={k}
                 icon={icon}
                 name={name}
-                tone={['pearl', '', '', '', 'gold'][i]}
+                tone={pick === k ? 'gold' : i === 4 ? 'wide' : ''}
+                on={pick === k}
+                onPick={() => setPick(k)}
                 value={n(x.current[k] || 0)}
-                note={`${t('بازه قبل')} ${n(x.previous[k] || 0)}`}
+                note={change(k)}
               />
             ))}
-            <Card icon="user" title="ثبت‌نام در این بازه" wide>
-              <Trend series={x.series} keys={[['registrations', 'ثبت‌نام']]} />
+            <Card icon={COUNT[pick][0]} title={COUNT[pick][1]} sub={t('روی هر عدد بالا بزن تا نمودارش اینجا بیاید.')} wide>
+              <Trend series={x.series} keys={[[pick, COUNT[pick][1]]]} />
+            </Card>
+            <Card icon="bars" title="از درخواست تا پایان">
+              <Meters
+                rows={['invitations', 'attended', 'completed'].map((k) => ({
+                  name: `${t(COUNT[k][1])}، ${n(Math.min(100, share(x.current[k] || 0, x.current.invitations || 0)))}٪`,
+                  n: x.current[k] || 0,
+                }))}
+              />
             </Card>
             <Card icon="tick" title="وضعیت همکاری‌ها">
               {x.statuses.length ? (

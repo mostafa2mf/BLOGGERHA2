@@ -109,7 +109,25 @@ export function Pages({ page, more, onGo }) {
     </div>
   );
 }
-export function Row({ on, onOpen, name, line, tag, late, box }) {
+/** A person's picture, or the first letter of the name. */
+export function Face({ name, path }) {
+  const { picture } = useContext(Office);
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let gone = false;
+    setUrl('');
+    if (path) Promise.resolve(picture(path)).then((u) => !gone && setUrl(u || ''));
+    return () => {
+      gone = true;
+    };
+  }, [path, picture]);
+  return (
+    <i className="face" aria-hidden="true">
+      {url ? <img src={url} alt="" onError={() => setUrl('')} /> : [...(name || '').trim()][0]}
+    </i>
+  );
+}
+export function Row({ on, onOpen, name, line, tag, late, box, path }) {
   return (
     <button
       type="button"
@@ -118,11 +136,12 @@ export function Row({ on, onOpen, name, line, tag, late, box }) {
       onClick={onOpen}
     >
       {box !== undefined && <span className="tick-box">{box && <Icon name="tick" size={18} />}</span>}
+      {box === undefined && <Face name={name} path={path} />}
       <span>
         <strong dir="auto">{name}</strong>
         <small>{line}</small>
       </span>
-      <em className={late ? 'late' : undefined}>{tag}</em>
+      {tag && <em className={late ? 'late' : undefined}>{tag}</em>}
     </button>
   );
 }
