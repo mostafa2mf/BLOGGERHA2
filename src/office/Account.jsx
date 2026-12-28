@@ -27,6 +27,8 @@ export default function Account({ me }) {
       <div className="two account">
         <ChangePassword me={me} />
         <div>
+          {/* switched off for now at the owner's wish: shown only to someone who still has an app */}
+          {list.length > 0 && (
           <section className="glass folder" aria-label={t('ورود دومرحله‌ای')}>
             <h2>{t('ورود دومرحله‌ای')}</h2>
             <State from={mine} />
@@ -69,6 +71,7 @@ export default function Account({ me }) {
               </>
             )}
           </section>
+          )}
           <section className="glass folder" aria-label={t('دستگاه‌ها')}>
             <h2>{t('دستگاه‌ها')}</h2>
             <p>{t('بعد از ۳۰ دقیقه بی‌کاری، خودکار خارج می‌شوی.')}</p>
