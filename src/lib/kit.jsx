@@ -67,7 +67,7 @@ export function State({ from, empty }) {
 export function Chips({ label, options, value, onPick }) {
   const { t } = useApp();
   return (
-    <div className="chips" role="group" aria-label={t(label)}>
+    <div className="chips tabs" role="group" aria-label={t(label)}>
       {options.map(([id, name]) => (
         <button key={id} type="button" aria-pressed={id === value} onClick={() => onPick(id)}>
           {t(name)}

@@ -49,7 +49,6 @@ export default function MatchingPanel(){
       <div><dt>{pick(lang,'حوزه','Category')}</dt><dd>{t(selected.category)}</dd></div>
       <div><dt>{pick(lang,'نوع پیشنهاد','Suggestion type')}</dt><dd>{pick(lang,'انتخاب دستی مدیر','Manual admin selection')}</dd></div>
      </dl>
-     <p className="ivory-panel-note">{pick(lang,'وضعیت واقعی ظرفیت و شرایط همکاری هنگام انتخاب نهایی از سرور بررسی می‌شود.','Actual capacity and eligibility are verified by the server when a collaboration is arranged.')}</p>
     </section>
     <section className="ivory-match-surface matching-results">
      <h3>{pick(lang,'تطبیق پیشنهادی','Suggested matches')}</h3><p className="ivory-panel-sub">{pick(lang,'فقط اعضای فعال از فهرست مجاز • بدون امتیاز یا رتبه','Active members from the authorized list • no ranking or score')}</p>
@@ -57,7 +56,6 @@ export default function MatchingPanel(){
      {matching.error&&<div role="alert" className="ivory-panel-small">{t(matching.error)} <button type="button" className="ghost" onClick={matching.again}>{t('دوباره')}</button></div>}
      {verified&&<MatchingRows key={matchKey} rows={matching.data.rows} lang={lang} t={t}/>}
      {verified&&(page>0||matching.data.has_more)&&<div className="matching-pages"><button className="ghost" type="button" disabled={page===0} onClick={()=>goPage(page-1)}>{pick(lang,'صفحه قبل','Previous')}</button><span>{n(page+1)}</span><button className="ghost" type="button" disabled={!matching.data.has_more} onClick={()=>goPage(page+1)}>{pick(lang,'صفحه بعد','Next')}</button></div>}
-     <p className="ivory-panel-note">{pick(lang,'تلفن، ایمیل، لینک پیج و تعداد فالوور در این فهرست نمایان نمی‌شود. این پیشنهاد به معنای تأیید، رزرو یا اعلام صلاحیت نهایی نیست.','Phone, email, profile link and follower counts are not displayed. A suggestion is not approval, booking or final eligibility.')}</p>
     </section>
    </div>}
  </section>;

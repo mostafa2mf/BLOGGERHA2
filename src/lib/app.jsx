@@ -425,7 +425,7 @@ export function Shell({ id, sub, title, rich, cover, action, children }) {
       </nav>
       <div className="page">
         <header className="top">
-          <Link to={items[0].to} className="brand small">
+          <Link to={items[0].to} className="brand small" aria-label={t('بلاگرها')}>
             <Logo />
             <span className="word">{t('بلاگرها')}</span>
           </Link>

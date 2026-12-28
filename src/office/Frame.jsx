@@ -14,7 +14,7 @@ export default function OfficeFrame({ title, children, plain }) {
         {t('پرش به محتوا')}
       </button>
       <header className="bar">
-        <Link to="/admin" className="brand">
+        <Link to="/admin" className="brand" aria-label={t('بلاگرها')}>
           <Logo />
           <span className="word">{t('بلاگرها')}</span>
         </Link>
