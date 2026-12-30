@@ -42,6 +42,7 @@ export const ACTION = {
   SCORE_RESOLVE: 'اعتراض امتیاز بررسی شد',
   SECURITY_RESOLVE: 'محدودیت برداشته شد',
   INSTAGRAM_BIO_CONFIRMED: 'صفحه اینستاگرام تأیید شد',
+  MAIL_KEY_SAVED: 'کلید ایمیل ذخیره شد',
   MEMBER_KEY: 'رمز تازه برای عضو ساخته شد',
   INITIAL_ADMIN_SETUP: 'مدیر اصلی ساخته شد',
 };

@@ -215,7 +215,7 @@ export async function newPassword(password) {
 export const sendReset = async (email) => (now.sample ? '' : (await askMember(email)).error || '');
 /** `{ op: 'state' }` or `{ op: 'key', id }`: see lib/server.js. */
 export async function memberCare(body) {
-  if (now.sample) return { data: body.op === 'key' ? { password: 'Sahar-4826-golabi' } : { mail: true } };
+  if (now.sample) return { data: body.op === 'mailkey' ? { ok: true } : body.op === 'key' ? { password: 'Sahar-4826-golabi' } : { mail: true } };
   const { data } = await call((a) => a.getSession());
   return care(body, data?.session?.access_token);
 }

@@ -2099,5 +2099,14 @@
  "گفتگوی جدید": "New talk",
  "۲ نفر در روز": "2 guests a day",
  "۳۰ دقیقه بی‌کاری": "30 minutes idle",
- "سقف ایمیل این ساعت پر شد. یک ساعت دیگر دوباره بزن، یا از پشتیبانی رمز تازه بگیر.": "This hour’s email limit is used up. Try in an hour, or ask support for a new password."
+ "سقف ایمیل این ساعت پر شد. یک ساعت دیگر دوباره بزن، یا از پشتیبانی رمز تازه بگیر.": "This hour’s email limit is used up. Try in an hour, or ask support for a new password.",
+ "کلید ایمیل": "Email key",
+ "کلید": "Key",
+ "کلید ایمیل ذخیره شد": "Email key saved",
+ "کلید ذخیره شد.": "Key saved.",
+ "کلید ذخیره نشد. دوباره بزن.": "The key was not saved. Try again.",
+ "کلید باید با re_ شروع شود. کامل کپی‌اش کن.": "The key must start with re_. Copy all of it.",
+ "کلید Resend را اینجا بچسبان. قفل‌شده ذخیره می‌شود و دیگر نشان داده نمی‌شود.": "Paste the Resend key here. It is stored encrypted and never shown again.",
+ "این کلید دسترسی کامل ندارد. یکی با Full access بساز.": "This key has limited access. Make one with Full access.",
+ "این کلید کار نکرد. یکی تازه بساز و کامل کپی کن.": "This key did not work. Make a new one and copy all of it."
 }

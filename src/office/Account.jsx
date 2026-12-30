@@ -16,7 +16,8 @@ export default function Account({ me }) {
   const [busy, setBusy] = useState(false);
   const mine = useLoad(apps, 'apps');
   const [spare, setSpare] = useState(null);
-  const [sheet, setSheet] = useState('');
+  // /admin/account?mail opens the key window at once
+  const [sheet, setSheet] = useState(() => (me.role === 'ADMIN' && /[?&]mail\b/.test(window.location.search) ? 'mail' : ''));
   const [drop, setDrop] = useState(null);
   const list = mine.data || [];
   const on = list.length > 0;
@@ -121,6 +122,12 @@ export default function Account({ me }) {
               </li>
             ))}
           </ul>
+          {chief && (
+            <button type="button" className="ghost full" onClick={() => setSheet('mail')}>
+              <Icon name="mail" size={20} />
+              {t('کلید ایمیل')}
+            </button>
+          )}
           <button type="button" className="ghost full" onClick={() => (base.again(), mail.again())}>
             {t('بررسی دوباره')}
           </button>
@@ -130,6 +137,17 @@ export default function Account({ me }) {
           </button>
         </Panel>
       </div>
+      {sheet === 'mail' && (
+        <Sheet label={t('کلید ایمیل')} onClose={() => setSheet('')}>
+          <MailKey
+            onDone={() => {
+              setSheet('');
+              mail.again();
+              say('کلید ذخیره شد.');
+            }}
+          />
+        </Sheet>
+      )}
       {sheet === 'pass' && (
         <Sheet label={t('تعویض رمز')} onClose={() => setSheet('')}>
           <ChangePassword me={me} onDone={() => setSheet('')} />
@@ -208,6 +226,46 @@ export default function Account({ me }) {
         </Sheet>
       )}
     </Shell>
+  );
+}
+
+/** Takes the mail service's key once. It is checked, kept encrypted on the server and never shown again. */
+function MailKey({ onDone }) {
+  const { t } = useApp();
+  const [key, setKey] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!/^re_\w{16,}$/.test(key.trim())) return setError('کلید باید با re_ شروع شود. کامل کپی‌اش کن.');
+    setBusy(true);
+    setError('');
+    const { data, error: problem } = await memberCare({ op: 'mailkey', key: key.trim() });
+    setBusy(false);
+    if (problem || !data?.ok) return setError(problem || 'کلید ذخیره نشد. دوباره بزن.');
+    setKey('');
+    return onDone();
+  };
+  return (
+    <>
+      <h2>{t('کلید ایمیل')}</h2>
+      <p>{t('کلید Resend را اینجا بچسبان. قفل‌شده ذخیره می‌شود و دیگر نشان داده نمی‌شود.')}</p>
+      <form className="rd-form" onSubmit={send}>
+        <label>
+          {t('کلید')}
+          <input type="password" dir="ltr" value={key} maxLength={120} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="re_…" onChange={(e) => setKey(e.target.value)} />
+        </label>
+        {error && (
+          <p role="alert" className="rd-error">
+            {t(error)}
+          </p>
+        )}
+        <button type="submit" className="cta" disabled={busy || !key}>
+          {t(busy ? 'کمی صبر کن' : 'ذخیره')}
+        </button>
+      </form>
+    </>
   );
 }
 

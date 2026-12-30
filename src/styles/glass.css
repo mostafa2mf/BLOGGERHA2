@@ -1565,3 +1565,9 @@ button.og-kpi[aria-pressed='true'] {
     font-size: 13.5px;
   }
 }
+
+/* windows stay in the middle, wherever they are opened from */
+.og.shell dialog.sheet,
+.og main > dialog {
+  margin: auto;
+}
