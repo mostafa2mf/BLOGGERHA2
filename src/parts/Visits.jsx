@@ -356,7 +356,9 @@ function Piece({ w, role, id, go, busy }) {
   const [no, setNo] = useState(false);
   const s = w.sent;
   const open = role === 'BLOGGER' && (!s || ['REJECTED', 'CHANGES'].includes(s.status));
-  const good = /^https:\/\/[a-z0-9][a-z0-9.-]*[a-z0-9]([/?#]\S*)?$/i.test(url.trim());
+  // "instagram.com/…" and a full address are the same link; only https is sent
+  const link = 'https://' + url.trim().replace(/^https?:\/\//i, '');
+  const good = /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}([/?#]\S*)?$/i.test(link);
   return (
     <div className="piece">
       <p className="line">
@@ -376,7 +378,7 @@ function Piece({ w, role, id, go, busy }) {
           className="write"
           onSubmit={(e) => {
             e.preventDefault();
-            go('delivery_submit', { invite_id: id, kind: w.kind, item_number: w.n, url: url.trim(), note: '' }, 'لینک رسید.');
+            go('delivery_submit', { invite_id: id, kind: w.kind, item_number: w.n, url: link, note: '' }, 'لینک رسید.');
           }}
         >
           <textarea
