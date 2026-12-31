@@ -383,7 +383,7 @@ function Piece({ w, role, id, go, busy }) {
             rows={1}
             dir="ltr"
             aria-label={`${t('لینک')} ${t(WORK[w.kind])} ${n(w.n)}`}
-            placeholder="https://www.instagram.com/…"
+            placeholder="instagram.com/…"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
